@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "g1-wind-mujoco-ppo"
+version = "0.1.0"
+description = "Unitree G1 in strong wind: MuJoCo baseline experiments, shielded drag model, MJX / brax PPO training"
+requires-python = ">=3.10"
+dependencies = ["mujoco", "numpy", "pandas", "matplotlib", "pyyaml"]
+
+[project.optional-dependencies]
+baseline = ["torch"]
+train = ["jax", "brax", "playground", "ml_collections", "mediapy"]
+legacy = ["gymnasium", "stable-baselines3", "tensorboard"]
+test = ["pytest", "jax"]
+
+[tool.setuptools.packages.find]
+include = ["g1_wind*"]
+
+[tool.setuptools.package-data]
+g1_wind = ["*.npz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
