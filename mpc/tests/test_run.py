@@ -10,7 +10,7 @@ from unittest.mock import patch
 import mujoco
 import numpy as np
 
-from mpc.run import run_case, run_episode
+from mpc.run import _goal_floor_bounds, _record_goal, main, run_case, run_episode
 from sim_env.g1_physics import G1PhysicsEnv
 
 
@@ -48,6 +48,72 @@ class CaseDiagnosticController(DiagnosticController):
 
 
 class RecorderTests(unittest.TestCase):
+    def test_cli_goal_exit_status_requires_upright_entry_and_no_controller_error(self):
+        cases = ((None, None, True, 1), (0., None, True, 0),
+                 (.02, 'pelvis_height_or_tilt_limit', False, 0),
+                 (.02, 'integration_or_controller_error: invalid action', False, 1))
+        for hit, failure, completed, expected in cases:
+            result = dict(first_upright_goal_entry_s=hit, failure_reason=failure,
+                          completed_requested_duration=completed)
+            with self.subTest(result=result), patch('mpc.run.run_case', return_value=result):
+                self.assertEqual(main(['--cases', 'calm', '--goal-offset', '1', '0']), expected)
+        with patch('mpc.run.run_case', return_value={'completed_requested_duration': True}):
+            self.assertEqual(main(['--cases', 'calm']), 0)
+
+    def test_goal_config_override_resizes_physical_floor_and_records_heading(self):
+        controllers = []
+
+        def diagnostic(env, config):
+            self.assertEqual(config['goal_offset'], [10., 0.])
+            controller = CaseDiagnosticController(env, config)
+            controller.last_plan_info = {'desired_heading_rad': .2}
+            controllers.append(controller)
+            return controller
+
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / 'settings.json'
+            config.write_text(json.dumps({'goal_offset': [-3, 2], 'goal_radius': .12}))
+            args = SimpleNamespace(controller_config=config, duration=.02, seed=7, goal_offset=[10., 0.],
+                                   wind_scale=1., surface_patches=128, disturbance_strength=0.,
+                                   output=folder, video=False)
+            with patch('mpc.controller.DIALController', side_effect=diagnostic):
+                result = run_case(args, 'calm')
+            self.assertEqual(result['goal_radius_m'], .12)
+            np.testing.assert_allclose(result['goal_xy_m'], result['initial_xy_m'] + [10., 0.])
+            np.testing.assert_allclose(result['floor_bounds_xy_m'], [[0, 0], [16, 10]])
+            self.assertFalse(result['goal_success'])
+            self.assertIsNone(result['first_upright_goal_entry_s'])
+            env = controllers[0].env
+            np.testing.assert_allclose(env.model.geom('test_floor').size[:2], [8, 5])
+            env.data.qpos[:2] = [14, 5]
+            mujoco.mj_forward(env.model, env.data)
+            self.assertIsNone(env.failure_reason())
+            with patch('sim_env.g1_physics.load_g1_model', return_value=env.model):
+                supplied = G1PhysicsEnv(drag_model='none')
+            np.testing.assert_array_equal(supplied.floor_bounds, env.floor_bounds)
+            self.assertIsNone(supplied.requested_floor_bounds)
+            with np.load(Path(folder) / 'calm' / 'trajectory.npz') as trace:
+                np.testing.assert_array_equal(trace['pelvis_xy_m'], trace['qpos'][:, :2])
+                np.testing.assert_allclose(trace['desired_heading_time_s'], [0.])
+                np.testing.assert_allclose(trace['desired_heading_rad'], [.2])
+                np.testing.assert_allclose(trace['goal_distance_m'][-1], result['terminal_goal_distance_m'])
+
+    def test_lateral_goal_scores_first_upright_entry_and_preserves_a_later_exit(self):
+        states = np.zeros((4, 7))
+        states[:, :3] = [[2, 4, .75], [2, 5, .30], [2, 5.04, .75], [2.2, 5.3, .75]]
+        states[:, 3] = states[:, 6] = np.sqrt(.5)  # yaw +90 degrees
+        trace = {'qpos': states, 'time': np.array([0., .02, .04, .06]), 'upright': np.ones(4)}
+        result = _record_goal(trace, [], np.array([0., 1.]), .1, np.array([[0, 0], [10, 10]]))
+        self.assertTrue(result['goal_success'])
+        self.assertAlmostEqual(result['first_upright_goal_entry_s'], .04)
+        self.assertEqual(result['minimum_goal_distance_m'], 0.)
+        self.assertAlmostEqual(result['minimum_upright_goal_distance_m'], .04)
+        self.assertAlmostEqual(result['terminal_goal_distance_m'], np.hypot(.2, .3))
+        self.assertAlmostEqual(result['cross_track_displacement_m'], -.2)
+        self.assertAlmostEqual(result['along_goal_direction_m'], 1.3)
+        self.assertAlmostEqual(result['terminal_pelvis_heading_rad'], np.pi / 2)
+        np.testing.assert_array_equal(_goal_floor_bounds(np.array([-6., -7.]), .1), [[-10., -7.], [10., 10.]])
+
     def test_calm_case_disables_air_and_injected_loads_even_during_joint_motion(self):
         controllers = []
         def diagnostic(env, config):

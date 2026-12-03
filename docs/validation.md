@@ -63,10 +63,9 @@ drag model, wind provider or force visualizer. Native and historical still-air
 recordings receive distinct comparison labels.
 
 The earlier still-air trial had surface drag enabled, with 0.042 N peak
-drag, 0.502 m progress and 0.245 m/s RMSE. The tracked
-[result bundle](../mpc/results/g1_unknown_disturbances.json) and
-[comparison video](../mpc/assets/unknown_disturbances/comparison.mp4) preserve
-that historical condition; they are not relabeled as native calm. The
+drag, 0.502 m progress and 0.245 m/s RMSE. The local archive in
+`outputs/dial_mpc/archive/` contains that historical condition in
+`results/g1_unknown_disturbances.json` and `assets/unknown_disturbances/comparison.mp4`. The
 previous canonical local files are preserved under
 `outputs/dial_mpc/unknown_disturbances/before_native_calm/`.
 
@@ -100,9 +99,8 @@ load data, and suppression of future or post-termination events.
 
 The earlier DIAL implementation passed **90 total tests** and completed
 three physical 4-second trials with privileged current aerodynamic-wrench
-access. The [historical result bundle](../mpc/results/g1_demo.json) and
-[historical comparison video](../mpc/assets/comparison.mp4) retain that
-experiment's measurements. They are **not unknown-disturbance results**.
+access. The local files `outputs/dial_mpc/archive/results/g1_demo.json` and
+`outputs/dial_mpc/archive/assets/comparison.mp4` retain that experiment's measurements.
 Those videos were decoded and their rendered frames inspected; physics was
 never replaced by the reference trajectory. The earlier RL checks below
 also retain their original scope.

@@ -2,6 +2,8 @@
 
 The CPU planner runs synchronously: reported wall time is not real-time
 performance. No policy checkpoint or reinforcement learning is involved.
+The CLI returns success when every goal trial records an upright entry and
+has no integration or controller error. Other trials must complete their duration.
 """
 
 import argparse
@@ -14,12 +16,14 @@ import mujoco
 import numpy as np
 
 from sim_env.disturbances import DisturbanceConfig, DisturbanceScheduler
+from sim_env.g1_model import DEFAULT_FLOOR_BOUNDS
 from sim_env.g1_physics import G1PhysicsEnv
 from sim_env.wind_fields import WindFieldConfig, make_wind_field
 from .observation import RobotObservation
 
 
 CASES = ("calm", "random", "tornado")
+DEFAULT_GOAL_RADIUS = .10
 
 
 def json_value(value):
@@ -45,12 +49,75 @@ def _state(env):
             "upright": float(env.data.xmat[env.profile.root_body_id].reshape(3, 3)[2, 2])}
 
 
+def _goal_options(config, offset, radius):
+    if offset is None:
+        offset = config.get("goal_offset")
+    if offset is not None:
+        offset = np.asarray(offset, dtype=float)
+        if offset.shape != (2,) or not np.all(np.isfinite(offset)):
+            raise ValueError("goal_offset must contain two finite world-frame offsets in metres")
+    radius = np.asarray(config.get("goal_radius", DEFAULT_GOAL_RADIUS) if radius is None else radius, dtype=float)
+    if radius.ndim != 0 or not np.isfinite(radius) or radius <= 0:
+        raise ValueError("goal_radius must be a finite positive number in metres")
+    return offset, float(radius)
+
+
+def _goal_floor_bounds(offset, radius):
+    from .reference import ReferenceConfig
+    # Keep the original test patch wherever the disk fits. Beyond it, leave
+    # five metres around the target as in the long-floor 10 m experiment.
+    lower, upper = np.array(DEFAULT_FLOOR_BOUNDS)
+    target = np.asarray(ReferenceConfig().start_xy) + offset
+    padding = max(5., radius + .25)
+    # Reference IK adjusts the initial pelvis slightly relative to its nominal XY.
+    lower = np.where(target - radius - .1 <= lower, np.minimum(lower, np.floor(target - padding)), lower)
+    upper = np.where(target + radius + .1 >= upper, np.maximum(upper, np.ceil(target + padding)), upper)
+    return np.stack((lower, upper))
+
+
+def _record_goal(trajectory, plans, offset, radius, floor_bounds):
+    xy = trajectory["qpos"][:, :2]
+    goal = xy[0] + offset
+    distance = np.linalg.norm(xy - goal, axis=1)
+    upright = (trajectory["qpos"][:, 2] >= .45) & (trajectory["upright"] >= .5)
+    lower, upper = floor_bounds
+    eligible = upright & np.all((xy >= lower) & (xy <= upper), axis=1)
+    hits = np.flatnonzero(eligible & (distance <= radius))
+    w, x, y, z = trajectory["qpos"][:, 3:7].T
+    heading = np.arctan2(2 * (w*z + x*y), 1 - 2 * (y*y + z*z))
+    displacement = xy[-1] - xy[0]
+    trajectory.update(pelvis_xy_m=xy, pelvis_heading_rad=heading, goal_distance_m=distance)
+    commands = [p for p in plans if p.get("desired_heading_rad") is not None]
+    if commands:
+        trajectory["desired_heading_time_s"] = np.array([p["time_s"] for p in commands])
+        trajectory["desired_heading_rad"] = np.array([p["desired_heading_rad"] for p in commands])
+    direction = offset / distance[0] if distance[0] > 0. else None
+    return {
+        "goal_offset_xy_m": offset, "goal_xy_m": goal, "goal_radius_m": radius,
+        "floor_bounds_xy_m": floor_bounds, "initial_xy_m": xy[0], "terminal_xy_m": xy[-1],
+        "goal_success": bool(hits.size),
+        "goal_success_definition": "first sampled pelvis entry into the goal disk while upright and inside the arena; recording continues",
+        "first_upright_goal_entry_s": trajectory["time"][hits[0]] if hits.size else None,
+        "terminal_goal_distance_m": distance[-1], "minimum_goal_distance_m": np.min(distance),
+        "minimum_upright_goal_distance_m": np.min(distance[eligible]) if np.any(eligible) else None,
+        "goal_progress_m": distance[0] - distance[-1],
+        "along_goal_direction_m": float(displacement @ direction) if direction is not None else None,
+        "cross_track_displacement_m": float(displacement @ [-direction[1], direction[0]]) if direction is not None else None,
+        "lateral_displacement_world_y_m": displacement[1],
+        "initial_pelvis_heading_rad": heading[0], "terminal_pelvis_heading_rad": heading[-1],
+        "terminal_travel_bearing_rad": np.arctan2(displacement[1], displacement[0]) if np.linalg.norm(displacement) > 1e-9 else None,
+    }
+
+
 def run_episode(env, controller, *, duration, output, scenario, seed,
-                controller_config=None, disturbance_metadata=None, wind_metadata=None):
+                controller_config=None, disturbance_metadata=None, wind_metadata=None,
+                goal_offset=None, goal_radius=None):
     """Integrate an already initialized physical environment; never reset it."""
     output = Path(output)
     if not np.isfinite(duration) or duration <= 0:
         raise ValueError("duration must be finite and positive")
+    config = controller_config if controller_config is not None else getattr(controller, "config", {})
+    offset, radius = _goal_options(config, goal_offset, goal_radius)
     if output.exists() and any(output.iterdir()):
         raise FileExistsError(f"Output directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
@@ -103,6 +170,7 @@ def run_episode(env, controller, *, duration, output, scenario, seed,
                         "disturbance_body_torques_Nm", "disturbance_joint_torques_Nm")
     for i, (key, shape) in enumerate(zip(disturbance_keys, disturbance_shapes)):
         trajectory[key] = np.asarray([sample[i] for sample in env.disturbance_history]).reshape((-1, *shape))
+    goal_metrics = {} if offset is None else _record_goal(trajectory, plans, offset, radius, env.floor_bounds)
     np.savez_compressed(output / "trajectory.npz", **trajectory)
     speed = float(getattr(controller, "command_speed", (controller_config or {}).get("speed", .2)))
     duration_actual = float(trajectory["time"][-1])
@@ -144,6 +212,7 @@ def run_episode(env, controller, *, duration, output, scenario, seed,
                "mujoco_warning_counts": env.data.warning.number.tolist(),
                "state_convention": "actual integrated states, including initial and last valid physical state",
                "load_convention": "loads at START of every 0.002s physics step; separate timestamps"}
+    summary.update(goal_metrics)
     (output / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False, default=json_value), encoding="utf-8")
     (output / "planner.json").write_text(json.dumps(plans, indent=2, allow_nan=False, default=json_value), encoding="utf-8")
     return summary
@@ -153,12 +222,17 @@ def run_case(args, scenario):
     from .controller import DIALController
     config = json.loads(Path(args.controller_config).read_text(encoding="utf-8")) if args.controller_config else {}
     config["duration"] = max(float(config.get("duration", 0.)), args.duration)
+    offset, radius = _goal_options(config, getattr(args, "goal_offset", None), getattr(args, "goal_radius", None))
+    floor_bounds = None
+    if offset is not None:
+        config.update(goal_offset=offset.tolist(), goal_radius=radius)
+        floor_bounds = _goal_floor_bounds(offset, radius)
     native_calm = scenario == "calm"
     wind_cfg = WindFieldConfig(kind="tornado" if scenario == "tornado" else "calm")
     field = None if native_calm else make_wind_field(wind_cfg)
     env = G1PhysicsEnv(wind_scale=0. if native_calm else args.wind_scale if scenario == "tornado" else 1.,
                        drag_model="none" if native_calm else "surface", wind_field=field, record_wind_history=True,
-                       surface_max_patches=args.surface_patches)
+                       surface_max_patches=args.surface_patches, floor_bounds=floor_bounds)
     controller = DIALController(env, config)
     try:
         env.reset(qpos=controller.initial_qpos, base_xy=controller.initial_qpos[:2])
@@ -175,20 +249,24 @@ def run_case(args, scenario):
                               wind_metadata=None if field is None else field.metadata())
     finally:
         controller.close()
+    outcome_keys = ("walking_success",) if offset is None else ("goal_success", "first_upright_goal_entry_s", "terminal_goal_distance_m")
     print(json.dumps({key: summary[key] for key in ("scenario", "elapsed_simulation_s", "forward_progress_m",
-                      "walking_success", "failure_reason", "wall_seconds")}, indent=2), flush=True)
+                      *outcome_keys, "failure_reason", "wall_seconds")}, indent=2, default=json_value), flush=True)
     if args.video:
         from .render import render_run
         render_run(output)
     return summary
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES),
                         help="calm: native walking without aerodynamic/injected loads; other cases retain surface drag")
     parser.add_argument("--duration", type=float, default=4.)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--goal-offset", type=float, nargs=2, metavar=("DX", "DY"),
+                        help="point goal in world metres relative to the initial pelvis position")
+    parser.add_argument("--goal-radius", type=float, help="goal tolerance in metres (default 0.10; overrides config)")
     parser.add_argument("--controller-config", default=str(Path(__file__).parent / "configs" / "g1_demo.json"),
                         help="DIALController configuration JSON (default: validated G1 demo settings)")
     parser.add_argument("--wind-scale", type=float, default=1., help="wind speed multiplier for tornado case")
@@ -197,11 +275,22 @@ def main():
     parser.add_argument("--output", default="outputs/dial_mpc/demo",
                         help="run directory (default: %(default)s); each case directory must be empty")
     parser.add_argument("--video", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not np.isfinite(args.duration) or args.duration <= 0:
         parser.error("duration must be finite and positive")
+    try:
+        _goal_options({}, args.goal_offset, args.goal_radius)
+    except ValueError as error:
+        parser.error(str(error))
     summaries = [run_case(args, scenario) for scenario in args.cases]
-    return 0 if all(row["completed_requested_duration"] for row in summaries) else 1
+    for row in summaries:
+        if "first_upright_goal_entry_s" in row:
+            error = (row["failure_reason"] or "").startswith("integration_or_controller_error:")
+            if row["first_upright_goal_entry_s"] is None or error:
+                return 1
+        elif not row["completed_requested_duration"]:
+            return 1
+    return 0
 
 
 if __name__ == "__main__":

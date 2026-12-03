@@ -14,13 +14,15 @@ to upstream.
 ## Local output videos
 
 Generated outputs belong in the Git-ignored top-level `outputs/` directory.
+Run the [stability and maximum-wind experiments](experiments/README.md)
+to generate DIAL-MPC data for the cross-controller comparison.
 The latest videos on this checkout are in
 `outputs/dial_mpc/unknown_disturbances/`: `comparison.mp4`, `calm.mp4`,
 `random_disturbances.mp4`, and `wind_field.mp4`. Earlier force-informed
 videos are separately labeled under `outputs/dial_mpc/historical_known_loads/`.
-These local files are not downloaded by cloning the repository. The selected
-published copies in `mpc/assets/unknown_disturbances/` preserve the earlier
-still-air comparison; their calm trial is not the new native-MuJoCo baseline.
+The earlier still-air comparison is archived locally in
+`outputs/dial_mpc/archive/assets/unknown_disturbances/`. A fresh checkout
+can generate its own recordings with the commands below.
 
 New `python -m mpc --video` runs default to `outputs/dial_mpc/demo/`, with
 each case's video at `<case>/walking.mp4` alongside its states and logs.
@@ -107,12 +109,8 @@ The canonical local artifacts are
 comparison_2x2.mp4,comparison_2x2_results.json}`. The native calm model,
 trajectory and summary are in `outputs/dial_mpc/native_calm/calm/`.
 
-[Historical unknown-disturbance comparison with still-air calm](mpc/assets/unknown_disturbances/comparison.mp4).
-Historical individual videos: [still-air calm](mpc/assets/unknown_disturbances/calm.mp4),
-[random disturbances](mpc/assets/unknown_disturbances/random_disturbances.mp4),
-[wind field, including the failure](mpc/assets/unknown_disturbances/wind_field.mp4).
-
-![Historical comparison: its calm panel includes still-air drag](mpc/assets/unknown_disturbances/comparison.png)
+The local still-air, random-disturbance and wind recordings are archived
+alongside their comparison in `outputs/dial_mpc/archive/assets/unknown_disturbances/`.
 
 | Case | Executed / requested time | Forward travel | Planar velocity RMSE | Walking check |
 | --- | --- | --- | --- | --- |
@@ -125,16 +123,16 @@ fell to 0.440 m, below the 0.45 m limit. The tilt threshold was not the trigger.
 Peak modeled aerodynamic force was 25.58 N. This is a failure of this G1
 configuration and planning budget on this trial, not evidence that DIAL-MPC
 generally cannot handle wind. The short single-seed results do not establish
-a broad robustness benchmark. The
-[historical result bundle](mpc/results/g1_unknown_disturbances.json) preserves
+a broad robustness benchmark. The local result bundle
+`outputs/dial_mpc/archive/results/g1_unknown_disturbances.json` preserves
 the earlier still-air, random-load and wind metrics, settings and events. It
 is not a result bundle for the new native calm condition. Mean CPU planning
 times in those recorded trials were 1.19-1.32 s per 0.02 s control interval;
 these demonstrations are not real-time control.
 
-The earlier [comparison video](mpc/assets/comparison.mp4) and
-[results](mpc/results/g1_demo.json) are **historical privileged-load
-demonstrations**: the planner could read the current aerodynamic link
+The earlier comparison and results are under `outputs/dial_mpc/archive/`
+in `assets/comparison.mp4` and `results/g1_demo.json`. In these
+**historical privileged-load demonstrations**, the planner could read the current aerodynamic link
 wrenches. Their successful short trials must not be presented as evidence
 for unknown external impacts.
 
@@ -344,7 +342,8 @@ method are preserved in [legacy simulation notes](docs/legacy_simulation.md).
 | `sim_env/disturbances.py` | Reproducible joint/link perturbations |
 | `sim_env/wind_fields.py`, `surface_drag.py` | Wind and distributed loads |
 | `sim_env/visualize/` | Existing drag-only rendering tools |
-| `mpc/` | DIAL-MPC controller, strict robot-state observation, physical demonstrations |
+| `mpc/` | DIAL-MPC controller, robot-state observation and simulation runner |
+| `experiments/` | Capture-point stability and maximum tested wind speed protocols |
 | `rl/` | PPO, checkpoint contracts, paired evaluation |
 | `docs/` | Policy selection and baseline integration |
 | `lqr/` | Preserved reduced-model homework experiment; outside current comparison |

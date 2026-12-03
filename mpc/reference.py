@@ -43,6 +43,20 @@ class ReferenceConfig:
             raise ValueError("start_xy must be a finite pair")
 
 
+def _straight_gait(cfg, profile):
+    horizon = cfg.duration + cfg.preview_padding
+    n_steps = max(2, math.ceil((horizon - cfg.walk_start) / cfg.step_duration))
+    return WalkingReference(GaitConfig(
+        start_x=cfg.start_xy[0], start_y=cfg.start_xy[1],
+        forward_speed=cfg.speed, walk_start=cfg.walk_start,
+        step_duration=cfg.step_duration, n_steps=n_steps,
+        double_support_fraction=cfg.double_support_fraction,
+        step_width=profile.step_width, foot_half_length=profile.sole_half_length,
+        foot_half_width=profile.sole_half_width, swing_height=cfg.swing_height,
+        com_height=profile.com_height-cfg.com_lowering,
+        duration=cfg.walk_start + (n_steps + 1.5) * cfg.step_duration))
+
+
 class G1WalkingReference:
     """Precompute a finite straight walking reference with a smooth startup.
 
@@ -60,19 +74,7 @@ class G1WalkingReference:
         self.profile = get_g1_profile(self.model)
         cfg = self.config
         horizon = cfg.duration + cfg.preview_padding
-        n_steps = max(2, math.ceil((horizon - cfg.walk_start) / cfg.step_duration))
-        total_duration = cfg.walk_start + (n_steps + 1.5) * cfg.step_duration
-        self.gait = WalkingReference(GaitConfig(
-            start_x=cfg.start_xy[0], start_y=cfg.start_xy[1],
-            forward_speed=cfg.speed, walk_start=cfg.walk_start,
-            step_duration=cfg.step_duration, n_steps=n_steps,
-            double_support_fraction=cfg.double_support_fraction,
-            step_width=self.profile.step_width,
-            foot_half_length=self.profile.sole_half_length,
-            foot_half_width=self.profile.sole_half_width,
-            swing_height=cfg.swing_height,
-            com_height=self.profile.com_height - cfg.com_lowering,
-            duration=total_duration))
+        self.gait = _straight_gait(cfg, self.profile)
         self.times = np.arange(0., horizon + cfg.sample_dt * .5, cfg.sample_dt)
         self.times = np.append(self.times, horizon) if self.times[-1] < horizon else self.times
         ik = G1Replay(com_height=self.gait.config.com_height)
@@ -138,3 +140,322 @@ class G1WalkingReference:
                 "swing_height_m": self.config.swing_height,
                 "com_height_m": self.gait.config.com_height,
                 "ik": self.ik_diagnostics}
+
+
+def _rotate(xy, yaw):
+    c, s = np.cos(yaw), np.sin(yaw)
+    return np.asarray(xy) @ np.array([[c, s], [-s, c]])
+
+
+def _smooth(x):
+    x = np.clip(x, 0.0, 1.0)
+    return x**3 * (10.0 - 15.0 * x + 6.0 * x * x)
+
+
+def _angle(x):
+    return np.arctan2(np.sin(x), np.cos(x))
+
+
+@dataclass
+class _Step:
+    feet: np.ndarray
+    foot_yaw: np.ndarray
+    landing: np.ndarray
+    yaw: float
+    next_yaw: float
+    stride_ratio: float
+    hold: bool
+    com_correction: np.ndarray
+    prior_cop: np.ndarray
+
+
+class GoalSteeringReference:
+    """Replan the next touchdown from measured pose/sole XY at support changes.
+
+    Stance is scheduled. Its anchor is the observed sole position at the
+    start of the step. Look-ahead steps assume their planned touchdowns are
+    realized until another measurement arrives. All IK runs on a separate model.
+    The first observation at reset time anchors the goal offset in world
+    axes and aligns the standing gait to the measured pelvis yaw and soles.
+    Pure preview and mid-gait attachment use the nominal initial pose.
+    """
+
+    def __init__(
+        self,
+        config=None,
+        model=None,
+        *,
+        goal_offset=(1.0, 0.0),
+        goal_radius=0.1,
+        max_turn_per_step=0.12,
+        **kwargs,
+    ):
+        if config is not None and kwargs:
+            raise ValueError("provide config or keyword settings, not both")
+        self.config = config or ReferenceConfig(**kwargs)
+        self.model = load_g1_model() if model is None else model
+        self.profile = get_g1_profile(self.model)
+        self.gait = _straight_gait(self.config, self.profile)
+        offset = np.asarray(goal_offset, dtype=float)
+        if offset.shape != (2,) or not np.isfinite(offset).all():
+            raise ValueError("goal_offset must be a finite pair in world meters")
+        if not np.isfinite(goal_radius) or goal_radius <= 0:
+            raise ValueError("goal_radius must be positive and finite")
+        if not np.isfinite(max_turn_per_step) or not 0 < max_turn_per_step <= np.pi:
+            raise ValueError("max_turn_per_step must be in (0, pi]")
+        self.goal_radius = float(goal_radius)
+        self.max_turn_per_step = float(max_turn_per_step)
+        self._end = self.config.duration + self.config.preview_padding
+        self._ik = G1Replay(com_height=self.gait.config.com_height)
+        # The compiled sole sites initially inherit the body's rotation.
+        # Let the IK-only model use the changing site quaternions below.
+        self._ik.model.site_sameframe[list(self._ik.sole_site_ids)] = mujoco.mjtSameFrame.mjSAMEFRAME_NONE
+        initial = self.gait.sample(0.0)
+        self._ik.set_state(initial["com_ref"], initial["feet"], 0.0, initial["cop_ref"])
+        self.initial_qpos = self._ik.data.qpos.copy()
+        self._ik_seed = self._ik._variables.copy()
+        self._nominal_soles = self._ik.data.site_xpos[list(self._ik.sole_site_ids), :2].copy()
+        self._initial_com = initial["com_ref"][[0, 2]].copy()
+        self._goal_offset = offset.copy()
+        self._starts_in_goal = np.linalg.norm(offset) <= self.goal_radius
+        self.joint_qpos_indices = self.model.jnt_qposadr[self.model.actuator_trnid[:, 0]].astype(int)
+        self.reset()
+
+    def reset(self):
+        self._steps = []
+        self._cache = {}
+        self._observed_event = -1
+        self._first_observation = True
+        self._start_anchor = None
+        self._pelvis_offset = self.initial_qpos[:2] - self.gait.initial_feet[:, :2].mean(axis=0)
+        self.goal_xy = self.initial_qpos[:2] + self._goal_offset
+        self._ik._variables = self._ik_seed.copy()
+        self._ik._cached_variables = None
+        self._ik._initialized = True
+        self._ik.last_report = None
+        self._ik.max_foot_error = self._ik.max_com_error = self._ik.max_orientation_error = 0.0
+        self._ik.solved_frames = 0
+        self._approximate_frames = 0
+
+    def _event(self, time):
+        return max(-1, math.floor((time - self.config.walk_start) / self.config.step_duration + 1e-9))
+
+    def _start(self, index):
+        return self.config.walk_start + index * self.config.step_duration
+
+    def _targets(self, step, index, time):
+        cfg = self.config
+        phase = np.clip((time - self._start(index)) / cfg.step_duration, 0.0, 1.0)
+        stance = index % 2
+        swing = 1 - stance
+        ds = cfg.double_support_fraction
+        swing_phase = np.clip((phase - ds) / (1.0 - ds), 0.0, 1.0)
+        move = _smooth(swing_phase)
+        yaw = step.yaw + _smooth(phase) * (step.next_yaw - step.yaw)
+        feet = np.column_stack((step.feet.copy(), [0.0, 0.0]))
+        foot_yaw = step.foot_yaw.copy()
+        planted = np.array([True, True])
+        midpoint = step.feet.mean(axis=0)
+        if step.hold:
+            cop = step.prior_cop + _smooth(phase) * (midpoint - step.prior_cop)
+            com = midpoint.copy()
+        else:
+            feet[swing, :2] += move * (step.landing - step.feet[swing])
+            feet[swing, 2] = cfg.swing_height * 16.0 * swing_phase**2 * (1.0 - swing_phase) ** 2
+            foot_yaw[swing] += move * _angle(step.next_yaw - foot_yaw[swing])
+            planted[swing] = phase < ds or phase >= 1.0
+            cop = step.prior_cop + _smooth(phase / ds) * (step.feet[stance] - step.prior_cop)
+            template = self.gait.sample(time)
+            # Preserve the bounded straight-gait sway relative to the two feet.
+            offset = template["com_ref"][[0, 2]] - template["feet"][:, :2].mean(axis=0)
+            offset[0] *= step.stride_ratio
+            com = feet[:, :2].mean(axis=0) + _rotate(offset, yaw)
+        com += (1.0 - _smooth(phase)) * step.com_correction
+        return com, feet, foot_yaw, yaw, planted, cop
+
+    def _standing_targets(self, time):
+        template = self.gait.sample(time)
+        com = self._initial_com if self._starts_in_goal else template["com_ref"][[0, 2]]
+        feet, cop, yaw = template["feet"], template["cop_ref"], 0.0
+        if self._start_anchor is not None:
+            pelvis_xy, yaw, sole_xy = self._start_anchor
+            com = pelvis_xy + _rotate(com - self.initial_qpos[:2], yaw)
+            feet = np.column_stack((sole_xy, feet[:, 2]))
+            cop = sole_xy.mean(axis=0)
+        return com, feet, np.full(2, yaw), yaw, np.ones(2, dtype=bool), cop
+
+    def _append_step(self, measured=None):
+        index = len(self._steps)
+        start = self._start(index)
+        if index:
+            prev = self._steps[-1]
+            last_com, feet, foot_yaw, yaw, _, cop = self._targets(prev, index - 1, start)
+            starts = feet[:, :2]
+        else:
+            last_com, feet, foot_yaw, yaw, _, cop = self._standing_targets(start)
+            starts = feet[:, :2]
+        pelvis = starts.mean(axis=0) + _rotate(self._pelvis_offset, yaw)
+        observed_yaw = yaw
+        if measured is not None:
+            pelvis, observed_yaw, starts = measured
+        delta = self.goal_xy - pelvis
+        distance = np.linalg.norm(delta)
+        # A preview cannot release an observed hold. The next actual support
+        # transition can restart walking if the measured pelvis left the disk.
+        hold = distance <= self.goal_radius or (measured is None and index > 0 and self._steps[-1].hold)
+        heading = yaw
+        stride = 0.0
+        if not hold:
+            bearing = np.arctan2(delta[1], delta[0])
+            limit = self.max_turn_per_step
+            aim = observed_yaw + np.clip(_angle(bearing - observed_yaw), -limit, limit)
+            heading += np.clip(_angle(aim - yaw), -limit, limit)
+            stride = min(self.gait.step_length, distance) * max(0.0, np.cos(_angle(bearing - heading)))
+        stance = index % 2
+        width = self.profile.step_width * (-1 if stance == 0 else 1)
+        landing = starts[stance] + _rotate([stride, width], heading)
+        step = _Step(
+            starts.copy(),
+            foot_yaw.copy(),
+            landing,
+            yaw,
+            heading,
+            stride / self.gait.step_length,
+            hold,
+            np.zeros(2),
+            cop.copy(),
+        )
+        raw_com = self._targets(step, index, start)[0]
+        step.com_correction = last_com - raw_com
+        self._steps.append(step)
+
+    def update(self, time, actual_pelvis_xy, actual_yaw, actual_feet_xy):
+        xy = np.asarray(actual_pelvis_xy, dtype=float)
+        feet = np.asarray(actual_feet_xy, dtype=float)
+        if (
+            not np.isfinite(time)
+            or not 0 <= time <= self._end + 1e-8
+            or xy.shape != (2,)
+            or feet.shape != (2, 2)
+            or not np.isfinite(xy).all()
+            or not np.isfinite(feet).all()
+            or not np.isfinite(actual_yaw)
+        ):
+            raise ValueError("expected a valid observation time, pelvis XY/yaw and two sole XY positions")
+        if self._first_observation:
+            self._first_observation = False
+            if time == 0:
+                self.goal_xy = xy + self._goal_offset
+                nominal = (
+                    np.array_equal(xy, self.initial_qpos[:2])
+                    and actual_yaw == 0
+                    and np.allclose(feet, self._nominal_soles, atol=1e-10, rtol=0)
+                )
+                if not nominal:
+                    self._start_anchor = (xy.copy(), float(actual_yaw), feet.copy())
+                    self._pelvis_offset = _rotate(xy - feet.mean(axis=0), -actual_yaw)
+                    # A caller may have requested a preview before providing
+                    # the first measurement. Those steps use the nominal frame.
+                    self._steps.clear()
+                    self._cache.clear()
+        index = self._event(time)
+        if index <= self._observed_event:
+            return
+        while len(self._steps) < index:
+            self._append_step()
+        del self._steps[index:]
+        self._append_step((xy, float(actual_yaw), feet))
+        self._observed_event = index
+        self._cache = {t: row for t, row in self._cache.items() if self._event(t) < index}
+
+    def _pose(self, time):
+        time = round(float(time), 9)
+        if time in self._cache:
+            return self._cache[time]
+        index = self._event(time)
+        if index < 0:
+            com, feet, foot_yaw, yaw, planted, cop = self._standing_targets(time)
+        else:
+            while len(self._steps) <= index:
+                self._append_step()
+            com, feet, foot_yaw, yaw, planted, cop = self._targets(self._steps[index], index, time)
+        # Solve in a pelvis-aligned frame. Counter-rotate the IK-only sole
+        # sites so its flat-site constraint produces each planted foot's yaw.
+        # These site transforms do not change robot geometry or dynamics.
+        ik = self._ik
+        rel = -(foot_yaw - yaw) / 2.0
+        ik.model.site_quat[list(ik.sole_site_ids)] = np.column_stack(
+            (np.cos(rel), np.zeros((2, 2)), np.sin(rel))
+        )
+        ik._cached_variables = None
+        local_feet = feet.copy()
+        local_feet[:, :2] = _rotate(feet[:, :2] - com, -yaw)
+        ik.last_report = None
+        try:
+            ik.set_state(np.zeros(4), local_feet, time, np.zeros(2))
+        except RuntimeError:
+            # A disturbed measured stance can put a requested pose outside
+            # the leg limits. Use the bounded solver's achieved pose consistently.
+            if ik.last_report is None or ik.last_report.success:
+                raise
+            self._approximate_frames += 1
+            feet = ik.data.site_xpos[list(ik.sole_site_ids)].copy()
+            feet[:, :2] = _rotate(feet[:, :2], yaw) + com
+        qpos = ik.data.qpos.copy()
+        qpos[:2] = _rotate(qpos[:2], yaw) + com
+        qpos[3:7] = [np.cos(yaw / 2.0), 0.0, 0.0, np.sin(yaw / 2.0)]
+        actual_com = ik.data.subtree_com[ik.root_body_id].copy()
+        actual_com[:2] = _rotate(actual_com[:2], yaw) + com
+        row = dict(
+            qpos=qpos,
+            com=actual_com,
+            joint_targets=qpos[self.joint_qpos_indices],
+            feet=feet,
+            yaw=yaw,
+            stance=planted,
+            cop=cop,
+        )
+        self._cache[time] = row
+        return row
+
+    def batch(self, times):
+        times = np.asarray(times, dtype=float)
+        if not np.isfinite(times).all() or np.any(times < 0) or np.any(times > self._end + 1e-8):
+            raise ValueError("reference times lie outside the preview")
+        if times.size == 0:
+            return {
+                key: np.empty(times.shape + np.shape(value), dtype=np.asarray(value).dtype)
+                for key, value in self.sample(0.0).items()
+            }
+        rows = []
+        for t in times.reshape(-1):
+            lo, hi = max(0.0, t - self.config.sample_dt), min(self._end, t + self.config.sample_dt)
+            row = self._pose(t)
+            before, after = self._pose(lo), self._pose(hi)
+            velocity = np.zeros(self.model.nv)
+            mujoco.mj_differentiatePos(self.model, velocity, hi - lo, before["qpos"], after["qpos"])
+            rows.append(dict(row, qvel=velocity, com_velocity=(after["com"] - before["com"]) / (hi - lo)))
+        return {
+            name: np.stack([row[name] for row in rows]).reshape(times.shape + np.shape(value))
+            for name, value in rows[0].items()
+        }
+
+    def sample(self, time):
+        return self.batch(float(time))
+
+    def metadata(self):
+        return {
+            "kind": "goal-directed alternating touchdown references",
+            "source": "measured sole anchors, bounded heading and step length, bounded LIP sway, articulated IK",
+            "goal_xy_m": self.goal_xy.tolist(),
+            "goal_radius_m": self.goal_radius,
+            "max_turn_per_step_rad": self.max_turn_per_step,
+            "speed_mps": self.config.speed,
+            "step_duration_s": self.config.step_duration,
+            "com_height_m": self.gait.config.com_height,
+            "sample_dt_s": self.config.sample_dt,
+            "swing_height_m": self.config.swing_height,
+            "plant_state_prescribed": False,
+            "ik": self._ik.diagnostics(),
+            "approximated_ik_frames": self._approximate_frames,
+        }

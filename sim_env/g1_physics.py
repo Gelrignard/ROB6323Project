@@ -17,7 +17,7 @@ import mujoco
 import numpy as np
 
 from .config import DEFAULT_TORNADO
-from .g1_model import load_g1_model, get_g1_profile
+from .g1_model import get_floor_bounds, load_g1_model, get_g1_profile
 from .wind import local_to_world, wind_force
 
 
@@ -26,7 +26,7 @@ class G1PhysicsEnv:
 
     def __init__(self, wind_scale=0.0, control_dt=0.02, physics_dt=0.002, wind_config=None,
                  drag_model="lumped", surface_max_patches=4096, record_wind_history=False,
-                 wind_field=None, disturbance_callback=None):
+                 wind_field=None, disturbance_callback=None, floor_bounds=None):
         if drag_model not in ("none", "lumped", "surface"):
             raise ValueError("drag_model must be 'none', 'lumped' or 'surface'")
         if not np.all(np.isfinite([wind_scale, control_dt, physics_dt])) or wind_scale < 0 or min(control_dt, physics_dt) <= 0:
@@ -34,7 +34,9 @@ class G1PhysicsEnv:
         ratio = control_dt / physics_dt
         if ratio < 1 or not np.isclose(ratio, round(ratio)):
             raise ValueError("control_dt must be an integer multiple of physics_dt")
-        self.model = load_g1_model()
+        self.requested_floor_bounds = None if floor_bounds is None else np.array(floor_bounds, dtype=float)
+        self.model = load_g1_model() if floor_bounds is None else load_g1_model(floor_bounds=self.requested_floor_bounds)
+        self.floor_bounds = get_floor_bounds(self.model)
         self.model.opt.timestep = physics_dt
         self.profile = get_g1_profile(self.model)
         self.data = mujoco.MjData(self.model)
@@ -251,7 +253,8 @@ class G1PhysicsEnv:
         upright = self.data.xmat[self.profile.root_body_id].reshape(3, 3)[2, 2]
         if pelvis[2] < 0.45 or upright < 0.5:
             return "pelvis_height_or_tilt_limit"
-        if np.any(pelvis[:2] < 0) or np.any(pelvis[:2] > 10):
+        lower, upper = self.floor_bounds
+        if np.any(pelvis[:2] < lower) or np.any(pelvis[:2] > upper):
             return "left_test_region"
         return None
 

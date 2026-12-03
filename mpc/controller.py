@@ -11,7 +11,7 @@ import numpy as np
 import mujoco
 import mujoco.rollout
 
-from sim_env.g1_model import load_g1_model
+from sim_env.g1_model import DEFAULT_FLOOR_BOUNDS, get_floor_bounds, load_g1_model
 from .reference import G1WalkingReference
 from .dial import DialConfig, DIALOptimizer
 from .observation import RobotObservation
@@ -27,7 +27,7 @@ class DIALController:
                              "Privileged current_wrench input is no longer supported.")
         self.control_dt, self.physics_dt, self.substeps = env.control_dt, env.physics_dt, env.substeps
         self.command_speed = float(c.get("speed", .18))
-        self.reference = G1WalkingReference(duration=float(c.get("duration", 6.)),
+        reference_options = dict(duration=float(c.get("duration", 6.)),
             speed=self.command_speed, sample_dt=env.control_dt,
             preview_padding=max(1.5, env.control_dt * int(c.get("horizon_steps", 20)) + .1),
             step_duration=float(c.get("step_duration", .65)),
@@ -35,8 +35,35 @@ class DIALController:
             swing_height=float(c.get("swing_height", .04)),
             com_lowering=float(c.get("com_lowering", .04)),
             double_support_fraction=float(c.get("double_support_fraction", .3)))
+        self.goal_steering = c.get("goal_offset") is not None
+        if self.goal_steering:
+            from .reference import GoalSteeringReference
+            offset = np.asarray(c["goal_offset"], dtype=float)
+            radius = float(c.get("goal_radius", .10))
+            # Radians of nominal heading change allowed in one step.
+            max_turn = float(c.get("max_turn_per_step", .12))
+            if offset.shape != (2,) or not np.all(np.isfinite(offset)):
+                raise ValueError("goal_offset must be a finite world-frame XY pair in meters")
+            if not np.isfinite(radius) or radius <= 0:
+                raise ValueError("goal_radius must be positive and finite")
+            if not np.isfinite(max_turn) or not 0 < max_turn <= np.pi:
+                raise ValueError("max_turn_per_step must be in (0, pi] radians")
+            c.update(goal_offset=offset.tolist(), goal_radius=radius, max_turn_per_step=max_turn)
+            self.reference = GoalSteeringReference(**reference_options, goal_offset=offset,
+                                                   goal_radius=radius, max_turn_per_step=max_turn)
+        else:
+            self.reference = G1WalkingReference(**reference_options)
         self.initial_qpos = self.reference.initial_qpos.copy()
-        self.model = load_g1_model(mpc_sensors=True)
+        floor_bounds = getattr(env, "floor_bounds", None)
+        requested_bounds = getattr(env, "requested_floor_bounds", floor_bounds)
+        if requested_bounds is None or np.array_equal(requested_bounds, DEFAULT_FLOOR_BOUNDS):
+            self.model = load_g1_model(mpc_sensors=True)
+            # Project experiments can supply a custom floor through the model loader.
+            # Reuse that floor when both loaders already produced the same geometry.
+            if floor_bounds is not None and not np.allclose(get_floor_bounds(self.model), floor_bounds, rtol=0, atol=1e-12):
+                self.model = load_g1_model(mpc_sensors=True, floor_bounds=floor_bounds)
+        else:
+            self.model = load_g1_model(mpc_sensors=True, floor_bounds=floor_bounds)
         if self.model.na or self.model.npluginstate:
             raise ValueError("The state-only G1 controller requires no actuator activation or plugin state")
         self.model.opt.timestep = env.physics_dt
@@ -73,6 +100,8 @@ class DIALController:
         self.reset(seed=0)
 
     def reset(self, seed=0):
+        if self.goal_steering:
+            self.reference.reset()
         self.optimizer = DIALOptimizer(len(self.active), self.dial_config, seed=seed)
         self.nodes = np.zeros((self.dial_config.knot_intervals + 1, len(self.active)))
         self._first = True
@@ -104,7 +133,15 @@ class DIALController:
         cost = w["com_xy"] * np.sum((com[..., :2] - ref["com"][None, :, :2])**2, axis=-1)
         cost += w["com_z"] * (com[..., 2] - ref["com"][None, :, 2])**2
         cost += w["velocity"] * np.sum((velocity - ref["com_velocity"][None])**2, axis=-1)
-        cost += w["orientation"] * np.sum(quat[..., 1:]**2, axis=-1)
+        if self.goal_steering:
+            # For a yaw-only target, rotating the quaternion error leaves x²+y²
+            # unchanged. The relative z component also accounts for heading.
+            half_yaw = .5 * ref["yaw"]
+            relative_z = np.cos(half_yaw) * quat[..., 3] - np.sin(half_yaw) * quat[..., 0]
+            orientation_error = np.sum(quat[..., 1:3]**2, axis=-1) + relative_z**2
+        else:
+            orientation_error = np.sum(quat[..., 1:]**2, axis=-1)
+        cost += w["orientation"] * orientation_error
         foot_error = feet - ref["feet"][None]
         cost += w["foot_xy"] * np.sum(foot_error[..., :2]**2, axis=(-1, -2))
         cost += w["foot_z"] * np.sum(foot_error[..., 2]**2, axis=-1)
@@ -130,10 +167,6 @@ class DIALController:
                 or qvel.shape != (self.model.nv,) or not np.all(np.isfinite(qpos))
                 or not np.all(np.isfinite(qvel))):
             raise ValueError("Robot observation must have finite time and correctly shaped finite qpos/qvel")
-        future = t + np.arange(self.dial_config.horizon_steps + 1) * self.control_dt
-        self._reference_controls = self.reference.batch(future)["joint_targets"]
-        self._cost_reference = self.reference.batch(future[:-1])
-        self._joint_reference = self._reference_controls[1:]
         # Build the state from the explicit observation, never from plant
         # force arrays, acceleration, contact forces or solver warm-start.
         mujoco.mj_resetData(self.model, self._observation_data)
@@ -142,6 +175,19 @@ class DIALController:
         self._observation_data.qvel[:] = qvel
         self._initial_state = np.zeros(mujoco.mj_stateSize(self.model, mujoco.mjtState.mjSTATE_FULLPHYSICS))
         mujoco.mj_getState(self.model, self._observation_data, self._initial_state, mujoco.mjtState.mjSTATE_FULLPHYSICS)
+        if self.goal_steering:
+            # Reconstruct soles and pelvis heading solely from the observed robot state.
+            mujoco.mj_forward(self.model, self._observation_data)
+            rotation = self._observation_data.xmat[self.model.body("pelvis").id]
+            measured_heading = float(np.arctan2(rotation[3], rotation[0]))
+            feet_xy = np.stack([self._observation_data.sensordata[self.sensor_slices[name]][:2]
+                                for name in ("left_foot_pos", "right_foot_pos")])
+            self.reference.update(t, qpos[:2], measured_heading, feet_xy)
+        future = t + np.arange(self.dial_config.horizon_steps + 1) * self.control_dt
+        preview = self.reference.batch(future)
+        self._reference_controls = preview["joint_targets"]
+        self._cost_reference = {key: value[:-1] for key, value in preview.items()}
+        self._joint_reference = self._reference_controls[1:]
         if not self._first:
             self.nodes = self.optimizer.shift(self.nodes, tail_action=np.zeros(len(self.active)))
         count = self.dial_config.init_iterations if self._first else self.dial_config.iterations
@@ -154,10 +200,17 @@ class DIALController:
                                "samples": self.dial_config.samples, "iterations": count,
                                "horizon_s": self.dial_config.horizon_steps * self.control_dt,
                                "diagnostics": result.diagnostics}
+        if self.goal_steering:
+            self.last_plan_info.update(goal_xy_m=self.reference.goal_xy.tolist(),
+                                       goal_distance_m=float(np.linalg.norm(self.reference.goal_xy - qpos[:2])),
+                                       measured_heading_rad=measured_heading,
+                                       desired_heading_rad=float(preview["yaw"][0]),
+                                       horizon_end_desired_heading_rad=float(preview["yaw"][-1]),
+                                       planned_com_xy_m=self._cost_reference["com"][:, :2].tolist())
         return np.clip(target, self.model.actuator_ctrlrange[:, 0], self.model.actuator_ctrlrange[:, 1])
 
     def metadata(self):
-        return {"method": "DIAL-MPC G1 CPU port", "config": self.config,
+        metadata = {"method": "DIAL-MPC G1 CPU port", "config": self.config,
                 "plant": "full floating-base/contact MuJoCo dynamics with position-PD actuators",
                 "active_actuators": self.active.tolist(), "reference": self.reference.metadata(),
                 "wind_prediction": self.wind_prediction,
@@ -165,6 +218,11 @@ class DIALController:
                 "solver_warmstart": "zero; never copied from plant",
                 "state_estimation": "ideal simulator pose/velocity; hardware requires an estimator",
                 "future_random_disturbance_access": False, "real_time_claim": False}
+        if self.goal_steering:
+            metadata.update(reference_mode="goal_steering", goal_xy_m=self.reference.goal_xy.tolist(),
+                            goal_offset_xy_m=self.config["goal_offset"], goal_radius_m=self.config["goal_radius"],
+                            max_turn_per_step_rad=self.config["max_turn_per_step"])
+        return metadata
 
     def close(self):
         self.rollout.close()

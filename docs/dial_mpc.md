@@ -48,15 +48,15 @@ was 0.770 s per 0.02 s interval. The moderate-impact, large-impact and wind
 trajectories are retained without rerunning or retuning. These are offline,
 single-seed demonstrations, not a broad robustness or real-time benchmark.
 
-The tracked [comparison](../mpc/assets/unknown_disturbances/comparison.mp4)
-and [result bundle](../mpc/results/g1_unknown_disturbances.json) preserve the
+The local files `outputs/dial_mpc/archive/assets/unknown_disturbances/comparison.mp4`
+and `outputs/dial_mpc/archive/results/g1_unknown_disturbances.json` preserve the
 earlier **still-air** condition, which recorded 0.042 N peak aerodynamic
 drag. Its 0.502 m / 0.245 m/s calm result is historical and must not be
 relabeled as native calm. Previous canonical local comparison files are
 preserved in `outputs/dial_mpc/unknown_disturbances/before_native_calm/`.
 
-The earlier [videos](../mpc/assets/comparison.mp4) and
-[result bundle](../mpc/results/g1_demo.json) are **historical privileged-load
+The earlier files `outputs/dial_mpc/archive/assets/comparison.mp4` and
+`outputs/dial_mpc/archive/results/g1_demo.json` are **historical privileged-load
 demonstrations**. Their planner could read the latest aerodynamic link
 wrenches. They remain useful records of that different experiment, but do
 not validate the current unknown-impact baseline.
@@ -159,6 +159,109 @@ Unknown external loads do not imply that all state-estimation and sim-to-real
 issues have been solved.
 
 ## Run and inspect physical cases
+
+The [experiment instructions](../experiments/README.md) give the commands
+for capture-point stability and maximum tested wind speed. Both experiments
+write their measurements under the repository's ignored `outputs/` directory.
+
+### Steer toward a ground goal
+
+Supply `--goal-offset DX DY` to plan steps toward a world-frame displacement
+from the initial pelvis. Positive `DX` points along the original forward axis
+and positive `DY` points left from the default starting pose. For example,
+these commands run an off-axis trial and plot its executed ground trajectory.
+
+```powershell
+.\.venv\Scripts\python.exe -m mpc --cases calm tornado --duration 6 --controller-config mpc/configs/g1_steering.json --goal-offset 0.5 0.25 --wind-scale 0.25 --output outputs/dial_mpc/turn
+.\.venv\Scripts\python.exe -m mpc.plot_steering outputs/dial_mpc/turn/calm
+```
+
+For the long straight test, use `--goal-offset 10 0 --duration 65` and a fresh
+output directory. The runner grows the physical floor to fit the goal. Without
+a goal offset in either the CLI or the configuration, the controller uses the
+original precomputed straight reference. The steering example uses 16 noisy
+candidates per refinement, four refinements on startup, and two per update.
+
+The steering layer updates at scheduled step boundaries. From the observed
+pelvis position and heading it points toward the goal, limits the change in
+heading per step, and places the next swing-foot target relative to the
+measured stance foot. Forward step length is capped by both the nominal step
+length and the remaining distance. A heading error shortens the step by the
+positive part of its cosine, so a goal behind the robot initially calls for
+turning in place. The swing clearance and alternating rhythm come from
+the walking gait. The reference includes torso heading, feet, center of mass
+(CoM), and joint targets obtained by inverse kinematics. The DIAL optimizer
+tracks that reference using full-body rollouts every 20 ms of simulated time.
+Only the first joint command is applied. Wind reaches the physical robot
+and influences subsequent observations. The guidance rule uses no wind map.
+
+Set `max_turn_per_step` (radians) in the controller JSON to adjust the turn
+limit. `--goal-radius` defaults to 0.10 m. Inside the goal disk the guidance
+requests standing at the next step update. The summary reports first upright
+entry and terminal distance separately, and recording continues until timeout
+or physical failure. Use `goal_success` for arrival. The legacy
+`walking_success` check scores sustained walking along world +x.
+
+Each case saves the measured pelvis motion in `trajectory.npz` and the
+successive local CoM previews in `planner.json` (`planned_com_xy_m`). The
+plot shows one preview per nominal step alongside the integrated pelvis path.
+The CoM and pelvis are different physical points.
+
+#### Steering validation
+
+The steering trials use the same initial pose, seed 7, a 0.10 m goal radius,
+and the sampling budget in `mpc/configs/g1_steering.json`. Wind scales multiply
+wind speed. The surface model calculates the resulting force on the moving
+robot. In the no-wind trials aerodynamic loading is disabled. All trajectories below use
+integrated pelvis positions, including the final state on a fall.
+
+The stability metric uses horizontal extrapolated CoM relative to the convex
+hull of loaded foot contacts at each frame. Positive margin is inside the
+hull. The episode mean, maximum, and 95th percentile use frames with at least
+one loaded foot contact. This is the nominal capture-point metric in wind.
+
+| Goal offset (m) | Condition | First upright entry (s) | Final distance to center (m) | Capture margin mean / max / p95 (cm) |
+| --- | --- | ---: | ---: | --- |
+| (0.50, +0.25) | No applied wind | 3.56 | 0.059 | −1.45 / 8.87 / 8.20 |
+| (0.50, +0.25) | 25% vortex wind speed | 3.56 | 0.057 | −0.96 / 8.48 / 8.03 |
+| (0.50, −0.25) | No applied wind | 4.14 | 0.094 | −2.41 / 8.50 / 8.02 |
+| (10, 0) | No applied wind | 51.38 | 0.022 | −3.26 / 8.50 / 7.40 |
+| (10, 0) | 25% vortex wind speed | 52.12 | 0.062 | −3.09 / 8.48 / 7.46 |
+| (10, 0) | 100% vortex wind speed | Fell at 2.72 | 9.802 | −9.36 / 8.49 / 8.27 |
+
+The 10 m calm and quarter-speed vortex trials stayed inside the goal disk
+after first entry for the remaining 13.62 s and 12.88 s, respectively.
+Mechanical work to first entry was 4.87 kJ in calm air and 5.43 kJ in the
+quarter-speed vortex. Under full vortex loading the pelvis drifted 1.46 m
+sideways and crossed the tilt limit. Peak aerodynamic force was 25.58 N
+in that run and 1.96 N in the quarter-speed 10 m run.
+
+The three off-axis trials lasted 6 s. With the same initial state and seed,
+reversing the sign of the goal's lateral component in calm air changed the
+final lateral displacement from +0.204 m to −0.220 m. The left and right
+trajectories include the lateral sway of individual steps.
+
+The fixed-camera video compares three six-second recordings with the same
+initial state, sampling settings and zero external loads. The original G1
+controller follows its straight reference and finishes 0.887 m forward and
+0.042 m to the right of the starting pelvis. The other two panels show the
+requested point goals relative to that same start. The local video is
+`outputs/dial_mpc/steering_video_audit/g1_original_vs_steering.mp4`.
+
+The support schedule depends on elapsed time. At 2.66 s in the 100% vortex
+run, the steering rule used the right sole's horizontal position as its
+support point. The recorder showed both feet out of contact, with the left
+sole 5.7 cm and the right sole 12.4 cm above the floor. The robot crossed
+the tilt threshold 0.06 s later. The three 10 m trials are shown in
+`outputs/dial_mpc/steering_video_audit/g1_10m_walking_comparison.mp4`.
+
+The recorded trajectories are plotted in `outputs/dial_mpc/steering_validation/steering_validation.png`.
+The local `outputs/dial_mpc/steering_validation/results.json` includes
+individual run directories, actuator work, capture margins, replay errors,
+and final continuous time in the goal disk. The recordings and per-frame
+capture data are under `outputs/dial_mpc/steering_validation/`.
+
+### Run the straight walking baseline
 
 From the repository root with the existing project environment:
 

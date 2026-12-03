@@ -15,6 +15,14 @@ import numpy as np
 
 MODEL_DIRECTORY = Path(__file__).resolve().parent / "models" / "unitree_g1"
 SOLE_OFFSET = np.array([0.035, 0.0, -0.035])
+DEFAULT_FLOOR_BOUNDS = ((0., 0.), (10., 10.))
+
+
+def get_floor_bounds(model):
+    """World XY corners of the compiled, axis-aligned test floor."""
+    floor = model.geom('test_floor')
+    center, half_size = floor.pos[:2], floor.size[:2]
+    return np.array([center - half_size, center + half_size])
 
 
 @dataclass(frozen=True)
@@ -41,12 +49,18 @@ class G1Profile:
         return self.home_com.copy()
 
 
-def load_g1_model(mpc_sensors=False):
-    """Return the full 29-actuator floating-base G1 on the 10 m test floor.
+def load_g1_model(mpc_sensors=False, floor_bounds=None):
+    """Return the full G1 on a rectangular floor, defaulting to the 10 m test patch.
 
-Controls are joint position targets in radians. This function does not change
-the upstream actuator gains, limits or dynamic state to mimic LIP motion.
-"""
+    Controls are joint position targets in radians. This function does not change
+    the upstream actuator gains, limits or dynamic state to mimic LIP motion.
+    """
+    bounds = np.asarray(DEFAULT_FLOOR_BOUNDS if floor_bounds is None else floor_bounds, dtype=float)
+    if bounds.shape != (2, 2) or not np.all(np.isfinite(bounds)) or np.any(bounds[1] <= bounds[0]):
+        raise ValueError("floor_bounds must give finite lower and upper XY corners with positive extents")
+    (xmin, ymin), (xmax, ymax) = [[format(v, '.17g') for v in corner] for corner in bounds]
+    cx, cy = (format(v, '.17g') for v in bounds.mean(axis=0))
+    hx, hy = (format(v, '.17g') for v in (bounds[1] - bounds[0]) / 2)
     source = MODEL_DIRECTORY / "g1.xml"
     if not source.is_file():
         raise FileNotFoundError(f"Missing G1 assets: {source}")
@@ -69,10 +83,10 @@ the upstream actuator gains, limits or dynamic state to mimic LIP motion.
                   width="512", height="3072")
     world = root.find("worldbody")
     ET.SubElement(world, "light", pos="2 3 7", dir="0.2 0.1 -1", diffuse="0.8 0.8 0.8")
-    ET.SubElement(world, "geom", name="test_floor", type="box", size="5 5 0.03", pos="5 5 -0.03",
+    ET.SubElement(world, "geom", name="test_floor", type="box", size=f"{hx} {hy} 0.03", pos=f"{cx} {cy} -0.03",
                   material="test_floor_material", friction="0.6 0.005 0.0001")
-    for pos, size in (("0 5 0.003", ".012 5 .004"), ("10 5 0.003", ".012 5 .004"),
-                      ("5 0 0.003", "5 .012 .004"), ("5 10 0.003", "5 .012 .004")):
+    for pos, size in ((f"{xmin} {cy} 0.003", f".012 {hy} .004"), (f"{xmax} {cy} 0.003", f".012 {hy} .004"),
+                      (f"{cx} {ymin} 0.003", f"{hx} .012 .004"), (f"{cx} {ymax} 0.003", f"{hx} .012 .004")):
         ET.SubElement(world, "geom", type="box", pos=pos, size=size, rgba=".1 .85 .85 1", contype="0", conaffinity="0")
     for side in ("left", "right"):
         body = root.find(f".//body[@name='{side}_ankle_roll_link']")
