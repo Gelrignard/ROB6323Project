@@ -1,32 +1,33 @@
-# DIAL-MPC G1 implementation
+# DIAL-MPC walking on the Unitree G1
 
-The project implements an **independent CPU NumPy/MuJoCo adaptation based on DIAL-MPC**, with a
-G1-specific tracking objective and gait reference. It is an online optimizer,
-not an RL policy; it needs no trained checkpoint. This is not the upstream H1
-example, and successful walking/robustness must be established by the saved
-physical runs rather than inferred from the optimizer implementation.
+The active controller uses online goal steering and a motion-based force observer. Every 20 ms it receives robot time, generalized position and generalized velocity. It evaluates 16 perturbed leg-command sequences plus the incumbent over a 0.40 s horizon. For each sequence it simulates the same six possible horizontal forces acting at the torso. The forces form a hexagon around the estimate inferred from recent observed motion and executed joint commands. The evaluation simulator applies distributed aerodynamic loads over the moving robot and keeps its wind field private.
 
-This is not the unchanged official code or a reproduced paper benchmark.
-Our tests do not run the official optimizer side by side and do not establish
-numerical or behavioral equivalence. The [provenance and differences](../mpc/UPSTREAM.md)
-describe the changed gait prior, action space, costs, integration, horizon/cost
-timing and numerical backend; these differences matter when interpreting results.
+DIAL averages the six costs per candidate, computes the weighted update and applies the first command of the final plan. It performs two refinements per ordinary update and four at startup. This takes 204 optimization rollouts per ordinary update, plus six checks of the final weighted plan. CPU simulation waits for planning at each update.
 
-The current comparison treats all external impacts as **unknown to the
-controller**. Its only runtime input is robot time, generalized position and
-generalized velocity. Candidate rollouts contain no injected or aerodynamic
-loads. The controller can react to their observed effects on robot motion;
-it cannot read the force that caused that motion.
+## Run the active controller
 
-The current **calm** condition means native MuJoCo walking: aerodynamic drag
+```powershell
+python -m mpc --video
+python -m mpc.force_steering --scales 1 --seeds 7
+```
+
+The native command uses [g1_steering_force.json](../mpc/configs/g1_steering_force.json), a 10 m goal, 65 s trial limit, seed 7 and a quarter-speed vortex by default. The goal is a 0.10 m disk relative to the initial pelvis, and the robot continues after first upright entry until trial end. The sweep defaults to quarter- and half-speed vortices. The full-wind command above writes `outputs/dial_mpc/force_steering/scale_1/seed_7/feedback_force/tornado/`. Run and audit instructions for the [baseline and legacy steering controllers](../mpc/tests/README.md) are separate from the [cross-method evaluation protocols](../experiments/README.md).
+
+The original paper's humanoid example uses the Unitree H1. The G1 baseline is the project's independent CPU adaptation of selected DIAL optimizer operations. Our walking reference, geometry, objective and wind treatment are specific to the G1 implementation. [Implementation provenance and upstream source](../mpc/UPSTREAM.md).
+
+## Historical straight-walking trials
+
+The following four-second trials used the project G1 baseline port with a precomputed straight walking reference and zero predicted external force.
+
+In the **calm** case, the robot walks with native MuJoCo physics. Aerodynamic drag
 is completely disabled (`drag_model="none"`), there is no wind provider or
 disturbance callback, and wind scale is zero. Gravity, actuators, contacts and
 friction remain active. It is not the same condition as still air with a
 surface-drag model enabled.
 
-The fresh native calm trial and the retained moderate random-pulse trial
+The native calm trial and the moderate random-pulse trial
 completed. The retained full configured vortex trial failed after 2.40 s.
-The controller, initial state and seed 7 are unchanged. Current local
+The controller, initial state and seed 7 are unchanged. Archived local
 comparison videos and results are under
 `outputs/dial_mpc/unknown_disturbances/`; the new calm source data are under
 `outputs/dial_mpc/native_calm/calm/`.
@@ -59,7 +60,7 @@ The earlier files `outputs/dial_mpc/archive/assets/comparison.mp4` and
 `outputs/dial_mpc/archive/results/g1_demo.json` are **historical privileged-load
 demonstrations**. Their planner could read the latest aerodynamic link
 wrenches. They remain useful records of that different experiment, but do
-not validate the current unknown-impact baseline.
+not validate the active wind-aware controller.
 
 ## What the paper does
 
@@ -137,7 +138,9 @@ The following simulator quantities are not controller inputs:
 - random event schedules, targets, amplitudes or future event times;
 - plant solver acceleration warm starts or other solver-internal state.
 
-Prediction starts with a zero solver warm start and zero external loads.
+Prediction starts with a zero solver warm start. The baseline predicts zero
+external load. The active wind-aware controller estimates a horizontal force
+from past robot motion and predicts under six possible torso loads.
 The prior action sequence is still shifted and refined between MPC updates;
 this optimizer warm start is distinct from the excluded physics-solver
 warm start. The former `wind_prediction="current_wrench"` mode is removed;
@@ -148,9 +151,8 @@ For the disturbed cases, the physical plant integrates surface drag and/or
 random loads at every 0.002 s step. Native calm disables both completely.
 The experiment runner logs loads, and the renderer uses them for drag
 visualization when aerodynamics is enabled. Logging and drawing a force
-does not feed it to the planner. With unknown wind, the planner uses a
-mismatched load-free prediction model and corrects its actions after the
-robot state changes.
+does not feed it to the planner. Each planning mode updates its actions
+after observing the robot state at the next 20 ms control interval.
 
 `qpos` and `qvel` currently come from noiseless simulation state. They include
 floating-base pose and velocity, so this remains an ideal state-estimation
@@ -166,13 +168,15 @@ write their measurements under the repository's ignored `outputs/` directory.
 
 ### Steer toward a ground goal
 
+Both the active controller and the legacy goal-steering tracker use the following foot-placement rule. The separate [direct point-goal experiment](../mpc/tests/README.md#direct-point-goal-walking) scores distance to one goal, posture and effort. It uses the gait to propose joint commands and has no time-indexed position or velocity tracking cost.
+
 Supply `--goal-offset DX DY` to plan steps toward a world-frame displacement
 from the initial pelvis. Positive `DX` points along the original forward axis
 and positive `DY` points left from the default starting pose. For example,
 these commands run an off-axis trial and plot its executed ground trajectory.
 
 ```powershell
-.\.venv\Scripts\python.exe -m mpc --cases calm tornado --duration 6 --controller-config mpc/configs/g1_steering.json --goal-offset 0.5 0.25 --wind-scale 0.25 --output outputs/dial_mpc/turn
+.\.venv\Scripts\python.exe -m mpc --cases calm tornado --duration 6 --controller-config mpc/tests/configs/g1_steering.json --goal-offset 0.5 0.25 --wind-scale 0.25 --output outputs/dial_mpc/turn
 .\.venv\Scripts\python.exe -m mpc.plot_steering outputs/dial_mpc/turn/calm
 ```
 
@@ -181,6 +185,11 @@ output directory. The runner grows the physical floor to fit the goal. Without
 a goal offset in either the CLI or the configuration, the controller uses the
 original precomputed straight reference. The steering example uses 16 noisy
 candidates per refinement, four refinements on startup, and two per update.
+
+The `g1_steering_force.json` configuration targets 10 m and applies the same
+steering rule and weighted DIAL update. Each candidate is scored in six
+possible force conditions inferred from observed robot motion. See the
+[paired 10 m validation](../mpc/tests/README.md#compare-goal-steering-with-and-without-force-prediction).
 
 The steering layer updates at scheduled step boundaries. From the observed
 pelvis position and heading it points toward the goal, limits the change in
@@ -207,10 +216,10 @@ successive local CoM previews in `planner.json` (`planned_com_xy_m`). The
 plot shows one preview per nominal step alongside the integrated pelvis path.
 The CoM and pelvis are different physical points.
 
-#### Steering validation
+#### Legacy steering results with zero force in rollouts
 
-The steering trials use the same initial pose, seed 7, a 0.10 m goal radius,
-and the sampling budget in `mpc/configs/g1_steering.json`. Wind scales multiply
+These legacy steering trials use the same initial pose, seed 7, a 0.10 m goal radius,
+and the sampling budget in `mpc/tests/configs/g1_steering.json`. Wind scales multiply
 wind speed. The surface model calculates the resulting force on the moving
 robot. In the no-wind trials aerodynamic loading is disabled. All trajectories below use
 integrated pelvis positions, including the final state on a fall.
@@ -242,8 +251,8 @@ final lateral displacement from +0.204 m to −0.220 m. The left and right
 trajectories include the lateral sway of individual steps.
 
 The fixed-camera video compares three six-second recordings with the same
-initial state, sampling settings and zero external loads. The original G1
-controller follows its straight reference and finishes 0.887 m forward and
+initial state, sampling settings and zero external loads. The project G1
+baseline follows its straight reference and finishes 0.887 m forward and
 0.042 m to the right of the starting pelvis. The other two panels show the
 requested point goals relative to that same start. The local video is
 `outputs/dial_mpc/steering_video_audit/g1_original_vs_steering.mp4`.
@@ -266,7 +275,7 @@ capture data are under `outputs/dial_mpc/steering_validation/`.
 From the repository root with the existing project environment:
 
 ```powershell
-.\.venv\Scripts\python.exe -m mpc.run --cases calm random tornado --duration 4 --controller-config mpc/configs/g1_demo.json --wind-scale 1 --disturbance-strength 0.2 --video --output outputs/dial_mpc/new_run
+.\.venv\Scripts\python.exe -m mpc --cases calm random tornado --duration 4 --controller-config mpc/tests/configs/g1_demo.json --wind-scale 1 --disturbance-strength 0.2 --video --output outputs/dial_mpc/new_run
 .\.venv\Scripts\python.exe -m mpc.compare outputs/dial_mpc/new_run/calm outputs/dial_mpc/new_run/random outputs/dial_mpc/new_run/tornado --output outputs/dial_mpc/new_run/comparison.mp4
 ```
 

@@ -1,0 +1,13 @@
+{
+  "goal_offset": [10.0, 0.0],
+  "goal_radius": 0.10,
+  "speed": 0.18,
+  "step_duration": 0.65,
+  "max_turn_per_step": 0.12,
+  "samples": 16,
+  "iterations": 2,
+  "init_iterations": 4,
+  "threads": 3,
+  "action_selection": "weighted_mean",
+  "wind_prediction": "feedback_force"
+}

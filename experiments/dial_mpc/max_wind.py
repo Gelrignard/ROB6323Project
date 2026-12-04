@@ -22,7 +22,7 @@ VORTEX = WindFieldConfig(kind="tornado")
 UNIT_PEAK_MPS = VORTEX.scale * math.hypot(VORTEX.tangential_speed_mps, VORTEX.inflow_speed_mps)
 DEFAULT_SCALES = (0., .25, .5, .75, 1.)
 PHYSICAL_FAILURES = {"pelvis_height_or_tilt_limit", "left_test_region"}
-DEMO_CONFIG = Path(__file__).resolve().parents[2] / "mpc" / "configs" / "g1_demo.json"
+DEMO_CONFIG = Path(__file__).resolve().parents[2] / "mpc" / "tests" / "configs" / "g1_demo.json"
 
 
 def effective_controller(config):

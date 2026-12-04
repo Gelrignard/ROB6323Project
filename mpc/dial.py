@@ -155,8 +155,15 @@ class DIALOptimizer:
         trajectories = c.trajectory_decay ** np.arange(count)
         return c.sigma * trajectories[:, None] * horizons[None, :]
 
-    def optimize(self, initial_nodes, rollout_costs: Callable, iterations=None):
-        """Refine a control trajectory using full-model sampled rollout costs."""
+    def optimize(self, initial_nodes, rollout_costs: Callable, iterations=None, *, selection="weighted_mean"):
+        """Refine the knot mean with DIAL, then return the mean or best final rollout.
+
+        The final batch includes the incumbent from the preceding refinement.
+        When multiple candidates tie for lowest finite cost, best_sample keeps
+        the incumbent if it ties, then falls back to the first tied sample.
+        """
+        if selection not in ("weighted_mean", "best_sample"):
+            raise ValueError("selection must be 'weighted_mean' or 'best_sample'")
         mean = self._nodes(initial_nodes).copy()
         if mean.ndim != 2:
             raise ValueError("initial_nodes must describe one trajectory")
@@ -170,7 +177,8 @@ class DIALOptimizer:
                 samples[:, 0, :] = mean[0]
             candidates = np.concatenate((samples, mean[None]), axis=0)
             candidates = np.clip(candidates, -1., 1.)
-            costs = np.asarray(rollout_costs(self.interpolate(candidates)), dtype=float)
+            controls = self.interpolate(candidates)
+            costs = np.asarray(rollout_costs(controls), dtype=float)
             if costs.shape != (c.samples + 1,):
                 raise ValueError(f"rollout_costs must return shape {(c.samples + 1,)}")
             weights = cost_weights(costs, c.temperature)
@@ -185,4 +193,12 @@ class DIALOptimizer:
                                 "std_finite_cost": float(np.std(finite)),
                                 "effective_samples": float(1 / np.sum(weights**2)),
                                 "invalid_samples": int(np.count_nonzero(~np.isfinite(costs)))})
-        return DIALResult(mean, self.interpolate(mean), tuple(diagnostics))
+        selected = None
+        if selection == "best_sample":
+            best_cost = diagnostics[-1]["best_sample_cost"]
+            selected = c.samples if costs[-1] == best_cost else int(np.flatnonzero(costs == best_cost)[0])
+            nodes, trajectory = candidates[selected].copy(), controls[selected].copy()
+        else:
+            nodes, trajectory = mean, self.interpolate(mean)
+        diagnostics[-1]["selected_candidate_index"] = selected
+        return DIALResult(nodes, trajectory, tuple(diagnostics))

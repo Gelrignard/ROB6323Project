@@ -48,6 +48,28 @@ class CaseDiagnosticController(DiagnosticController):
 
 
 class RecorderTests(unittest.TestCase):
+    def test_cli_defaults_to_the_force_steering_walk_and_accepts_a_short_baseline(self):
+        package = Path(__file__).resolve().parents[1]
+        goal_hit = {"first_upright_goal_entry_s": 50., "failure_reason": None}
+        with patch("mpc.run.run_case", return_value=goal_hit) as run:
+            self.assertEqual(main([]), 0)
+        run.assert_called_once()
+        args, scenario = run.call_args.args
+        self.assertEqual((scenario, args.wind_scale, args.duration, args.seed), ("tornado", .25, 65., 7))
+        self.assertEqual(args.output, package.parent / "outputs" / "dial_mpc" / "force_steering")
+        self.assertEqual(args.controller_config, package / "configs" / "g1_steering_force.json")
+        config = json.loads(args.controller_config.read_text())
+        self.assertEqual((config["wind_prediction"], config["goal_offset"]), ("feedback_force", [10., 0.]))
+
+        baseline = package / "tests" / "configs" / "g1_demo.json"
+        with patch("mpc.run.run_case", return_value={"completed_requested_duration": True}) as run:
+            self.assertEqual(main(["--cases", "calm", "--duration", "4", "--controller-config", str(baseline)]), 0)
+        run.assert_called_once()
+        args, scenario = run.call_args.args
+        self.assertEqual((scenario, args.duration, args.controller_config), ("calm", 4., baseline))
+        self.assertIsNone(args.goal_offset)
+        self.assertNotIn("goal_offset", json.loads(baseline.read_text()))
+
     def test_cli_goal_exit_status_requires_upright_entry_and_no_controller_error(self):
         cases = ((None, None, True, 1), (0., None, True, 0),
                  (.02, 'pelvis_height_or_tilt_limit', False, 0),

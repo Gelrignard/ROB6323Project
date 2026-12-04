@@ -5,18 +5,30 @@ walking under joint/link disturbances and wind. The current executable
 controller is our **G1 adaptation based on DIAL-MPC**, with no learned policy required.
 Selecting and fine-tuning an RL walking policy remains a separate experiment.
 
-This is an independently implemented adaptation, **not the unchanged official
+The original paper's humanoid example uses the Unitree H1.
+This is an independently implemented G1 adaptation, **not the unchanged official
 implementation or a reproduction of the paper's benchmark**. Read the
 [implementation differences and verification limits](mpc/UPSTREAM.md) alongside
 the paper; the current tests do not establish numerical or behavioral equivalence
 to upstream.
 
-## Local output videos
+## Run wind-aware goal steering
+
+The active controller estimates a horizontal torso force from observed robot motion and the preceding joint command. It tests six possible forces when planning each step toward the 10 m goal. From the repository root with the project Python environment active, run a walk or select a wind-speed scale for the seed-7 benchmark.
+
+```powershell
+python -m mpc --video
+python -m mpc.force_steering --scales 1 --seeds 7
+```
+
+The native command uses a quarter-speed vortex. The full-wind command writes to `outputs/dial_mpc/force_steering/scale_1/seed_7/feedback_force/tornado/`. Both use [g1_steering_force.json](mpc/configs/g1_steering_force.json). The [MPC validation guide](mpc/tests/README.md) gives the presets and reproduction commands for the project G1 straight-walking baseline, legacy goal steering and implementation ablations.
+
+## Historical four-second walking videos
 
 Generated outputs belong in the Git-ignored top-level `outputs/` directory.
 Run the [stability and maximum-wind experiments](experiments/README.md)
 to generate DIAL-MPC data for the cross-controller comparison.
-The latest videos on this checkout are in
+The historical four-second videos on this checkout are in
 `outputs/dial_mpc/unknown_disturbances/`: `comparison.mp4`, `calm.mp4`,
 `random_disturbances.mp4`, and `wind_field.mp4`. Earlier force-informed
 videos are separately labeled under `outputs/dial_mpc/historical_known_loads/`.
@@ -24,7 +36,7 @@ The earlier still-air comparison is archived locally in
 `outputs/dial_mpc/archive/assets/unknown_disturbances/`. A fresh checkout
 can generate its own recordings with the commands below.
 
-New `python -m mpc --video` runs default to `outputs/dial_mpc/demo/`, with
+New `python -m mpc --video` runs default to `outputs/dial_mpc/force_steering/`, with
 each case's video at `<case>/walking.mp4` alongside its states and logs.
 
 The local four-case video is
@@ -76,7 +88,7 @@ target and magnitude separately in text.
   full-order MuJoCo rollouts, and a G1-specific gait objective. The CPU
   demonstration runs synchronously offline; it does not claim real-time
   performance. Its runtime input is only robot time, position and velocity;
-  external impacts are unknown to the planner. [Method and port details](docs/dial_mpc.md).
+  it estimates an external push from measured motion and previous commands. [Method and port details](docs/dial_mpc.md).
 
 The earlier [policy-selection notes](docs/policy_selection.md) document
 candidate frameworks; no checkpoint choice is final. Current terrain is flat.
@@ -88,9 +100,9 @@ including a regression that changes or
 invalidates force, field, event and solver-warm-start data while holding the
 allowed observation fixed. See [validation results](docs/validation.md).
 
-## DIAL-MPC with unknown external impacts
+## Historical four-second G1 baseline with unknown external impacts
 
-The controller receives `RobotObservation(time, qpos, qvel)` and predicts
+The straight-walking baseline receives `RobotObservation(time, qpos, qvel)` and predicts
 with a load-free nominal model. It does not receive aerodynamic or injected
 forces, wind-field data, event schedules, or the plant solver's internal
 warm-start state. The controller stores no reference to the environment.
@@ -140,7 +152,7 @@ The DIAL code uses only `requirements.txt`; no Torch, JAX or RL checkpoint is
 needed. After installing those dependencies, run:
 
 ```powershell
-.\.venv\Scripts\python.exe -m mpc --cases calm random tornado --duration 4 --controller-config mpc/configs/g1_demo.json --wind-scale 1 --disturbance-strength 0.2 --output outputs/dial_mpc/new_run --video
+.\.venv\Scripts\python.exe -m mpc --cases calm random tornado --duration 4 --controller-config mpc/tests/configs/g1_demo.json --wind-scale 1 --disturbance-strength 0.2 --output outputs/dial_mpc/new_run --video
 .\.venv\Scripts\python.exe -m mpc.compare outputs/dial_mpc/new_run/calm outputs/dial_mpc/new_run/random outputs/dial_mpc/new_run/tornado --output outputs/dial_mpc/new_run/comparison.mp4
 ```
 
@@ -148,7 +160,7 @@ Add the fivefold-impact condition and assemble a 2x2 comparison (use new
 output folders if those paths already contain results):
 
 ```powershell
-.\.venv\Scripts\python.exe -m mpc --cases random --duration 4 --seed 7 --controller-config mpc/configs/g1_demo.json --disturbance-strength 1.0 --output outputs/dial_mpc/large_run --video
+.\.venv\Scripts\python.exe -m mpc --cases random --duration 4 --seed 7 --controller-config mpc/tests/configs/g1_demo.json --disturbance-strength 1.0 --output outputs/dial_mpc/large_run --video
 .\.venv\Scripts\python.exe -m mpc.compare outputs/dial_mpc/new_run/calm outputs/dial_mpc/new_run/random outputs/dial_mpc/large_run/random outputs/dial_mpc/new_run/tornado --labels "Calm" "Random impacts" "Large impacts" "Wind field" --output outputs/dial_mpc/new_run/comparison_2x2.mp4
 ```
 
@@ -343,6 +355,7 @@ method are preserved in [legacy simulation notes](docs/legacy_simulation.md).
 | `sim_env/wind_fields.py`, `surface_drag.py` | Wind and distributed loads |
 | `sim_env/visualize/` | Existing drag-only rendering tools |
 | `mpc/` | DIAL-MPC controller, robot-state observation and simulation runner |
+| `mpc/tests/` | Baseline presets, implementation validation, ablations and regression tests |
 | `experiments/` | Capture-point stability and maximum tested wind speed protocols |
 | `rl/` | PPO, checkpoint contracts, paired evaluation |
 | `docs/` | Policy selection and baseline integration |

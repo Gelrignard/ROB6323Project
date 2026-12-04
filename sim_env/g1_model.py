@@ -49,7 +49,7 @@ class G1Profile:
         return self.home_com.copy()
 
 
-def load_g1_model(mpc_sensors=False, floor_bounds=None):
+def load_g1_model(mpc_sensors=False, floor_bounds=None, *, actuator_power_sensors=False):
     """Return the full G1 on a rectangular floor, defaulting to the 10 m test patch.
 
     Controls are joint position targets in radians. This function does not change
@@ -108,6 +108,14 @@ def load_g1_model(mpc_sensors=False, floor_bounds=None):
         ET.SubElement(sensors, "subtreecom", name="mpc_com", body="pelvis")
         ET.SubElement(sensors, "subtreelinvel", name="mpc_com_vel", body="pelvis")
         ET.SubElement(sensors, "framequat", name="mpc_torso_quat", objtype="body", objname="torso_link")
+    if actuator_power_sensors:
+        sensors = root.find("sensor")
+        if sensors is None:
+            sensors = ET.SubElement(root, "sensor")
+        for tag in ("actuatorfrc", "actuatorvel"):
+            for actuator in root.find("actuator"):
+                name = actuator.attrib["name"]
+                ET.SubElement(sensors, tag, name=f"{tag}_{name}", actuator=name)
     return mujoco.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
 
 

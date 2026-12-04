@@ -1,6 +1,6 @@
 # Local validation, 2026-11-15
 
-The current DIAL-MPC baseline excludes all external-load information. Its
+These historical tests used the project G1 straight-walking baseline with zero predicted external load. Its
 only runtime input is `RobotObservation(time, qpos, qvel)`. The controller
 retains no environment object, and its predictions use zero external loads
 and zero plant-solver warm starts. Disturbed cases retain physical drag
@@ -17,7 +17,7 @@ warm starts, and retains no environment reference. Additional checks ensure
 the observation reads only time/qpos/qvel and the former privileged-load mode
 is rejected.
 
-The current comparison uses 64 candidates, three refinement iterations,
+The comparison in this archive uses 64 sampled candidates, three refinement iterations,
 requested 4-second episodes and seed 7. Its prediction horizon is 0.4 s.
 Native calm was freshly rerun with aerodynamics completely disabled; the
 moderate-impact, large-impact and wind trajectories are retained unchanged.

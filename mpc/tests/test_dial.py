@@ -73,6 +73,52 @@ class DialTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             opt.optimize(initial, lambda u: np.full(len(u), np.inf))
 
+    def test_best_sample_uses_the_same_refinements_and_executes_one_final_trajectory(self):
+        cfg = DialConfig(samples=4, horizon_steps=8, knot_intervals=4,
+                         iterations=2, temperature=1., freeze_first=False)
+        initial = np.zeros((5, 2))
+        costs = ([.2, .3, .1, 2., 1.], [np.nan, .5, -np.inf, np.inf, .7])
+
+        def optimize(**selection):
+            opt = DIALOptimizer(2, cfg, seed=17)
+            batches = []
+            def cost(controls):
+                batches.append(controls.copy())
+                return costs[len(batches) - 1]
+            return opt.optimize(initial, cost, **selection), batches
+
+        weighted, sampled = optimize()
+        explicit, _ = optimize(selection="weighted_mean")
+        chosen, compared = optimize(selection="best_sample")
+        np.testing.assert_array_equal(compared, sampled)
+        np.testing.assert_array_equal(explicit.nodes, weighted.nodes)
+        self.assertIsNone(weighted.diagnostics[-1]["selected_candidate_index"])
+        self.assertEqual(chosen.diagnostics[-1]["selected_candidate_index"], 1)
+        # The second batch's incumbent must be the first batch's weighted mean in both modes.
+        first_mean = np.einsum("n,nha->ha", cost_weights(costs[0], cfg.temperature), sampled[0])
+        np.testing.assert_allclose(sampled[1][-1], first_mean, atol=1e-15)
+        final_mean = np.einsum("n,nha->ha", cost_weights(costs[1], cfg.temperature), sampled[1])
+        np.testing.assert_allclose(weighted.controls, final_mean, atol=1e-15)
+        np.testing.assert_array_equal(chosen.controls, sampled[1][1])
+        # This grid includes every knot, so the warm-start knots can be checked independently.
+        np.testing.assert_allclose(chosen.nodes, chosen.controls[::2], atol=1e-15)
+
+    def test_best_sample_includes_incumbent_and_rejects_nonfinite_costs(self):
+        cfg = DialConfig(samples=3, horizon_steps=4, knot_intervals=2, iterations=1)
+        initial = np.full((3, 1), .2)
+        opt = DIALOptimizer(1, cfg, seed=11)
+        for costs, expected in [([2., 3., 4., 1.], 3), ([2., 1., 3., 1.], 3),
+                                ([2., 1., 1., np.nan], 1)]:
+            with self.subTest(costs=costs):
+                result = opt.optimize(initial, lambda u: costs, selection="best_sample")
+                self.assertEqual(result.diagnostics[-1]["selected_candidate_index"], expected)
+                if expected == 3:
+                    np.testing.assert_array_equal(result.nodes, initial)
+        with self.assertRaises(RuntimeError):
+            opt.optimize(initial, lambda u: [np.nan, np.inf, -np.inf, np.nan], selection="best_sample")
+        with self.assertRaises(ValueError):
+            opt.optimize(initial, lambda u: np.zeros(len(u)), selection="unknown")
+
 
 if __name__ == "__main__":
     unittest.main()

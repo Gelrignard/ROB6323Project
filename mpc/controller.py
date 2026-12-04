@@ -15,16 +15,35 @@ from sim_env.g1_model import DEFAULT_FLOOR_BOUNDS, get_floor_bounds, load_g1_mod
 from .reference import G1WalkingReference
 from .dial import DialConfig, DIALOptimizer
 from .observation import RobotObservation
+from .force_observer import ForceObserver
+from .point_goal import PointGoalWork, pilot_reset_pose
+from .wind_hypotheses import pelvis_terminations, sample_hypotheses, torso_forces, wind_rollout_inputs
 
 
 class DIALController:
     def __init__(self, env, config=None):
         self.config = dict(config or {})
         c = self.config
+        self.objective = c.get("objective", "gait_tracking")
+        if self.objective not in ("gait_tracking", "point_goal_work"):
+            raise ValueError("objective must be 'gait_tracking' or 'point_goal_work'")
+        direct_goal = self.objective == "point_goal_work"
+        if direct_goal and c.get("goal_offset") is None:
+            raise ValueError("point_goal_work requires goal_offset")
         self.wind_prediction = c.setdefault("wind_prediction", "none")
-        if self.wind_prediction != "none":
-            raise ValueError("DIAL-MPC tests unknown external loads; wind_prediction must be 'none'. "
-                             "Privileged current_wrench input is no longer supported.")
+        force_modes = ("feedback_force", "zero_center_force")
+        if self.wind_prediction not in ("none", "six_hypotheses", *force_modes):
+            raise ValueError("Unsupported wind_prediction. Privileged wind input is unsupported.")
+        self.action_selection = c.get("action_selection", "weighted_mean")
+        if self.action_selection not in ("weighted_mean", "best_sample"):
+            raise ValueError("action_selection must be 'weighted_mean' or 'best_sample'")
+        if self.wind_prediction == "six_hypotheses":
+            self.hypothesis_speeds = np.asarray(c.get("hypothesis_speeds_mps", [2., 6., 10.]), dtype=float)
+            if (self.hypothesis_speeds.shape != (3,) or not np.all(np.isfinite(self.hypothesis_speeds))
+                    or np.any(self.hypothesis_speeds < 0.)):
+                raise ValueError("hypothesis_speeds_mps must contain three finite nonnegative speeds")
+            c["hypothesis_speeds_mps"] = self.hypothesis_speeds.tolist()
+        self.record_predictions = direct_goal or self.wind_prediction != "none" or self.action_selection == "best_sample"
         self.control_dt, self.physics_dt, self.substeps = env.control_dt, env.physics_dt, env.substeps
         self.command_speed = float(c.get("speed", .18))
         reference_options = dict(duration=float(c.get("duration", 6.)),
@@ -35,7 +54,7 @@ class DIALController:
             swing_height=float(c.get("swing_height", .04)),
             com_lowering=float(c.get("com_lowering", .04)),
             double_support_fraction=float(c.get("double_support_fraction", .3)))
-        self.goal_steering = c.get("goal_offset") is not None
+        self.goal_steering = c.get("goal_offset") is not None and not direct_goal
         if self.goal_steering:
             from .reference import GoalSteeringReference
             offset = np.asarray(c["goal_offset"], dtype=float)
@@ -53,20 +72,29 @@ class DIALController:
                                                    goal_radius=radius, max_turn_per_step=max_turn)
         else:
             self.reference = G1WalkingReference(**reference_options)
-        self.initial_qpos = self.reference.initial_qpos.copy()
+        self.initial_qpos = pilot_reset_pose(self.reference) if direct_goal else self.reference.initial_qpos.copy()
         floor_bounds = getattr(env, "floor_bounds", None)
         requested_bounds = getattr(env, "requested_floor_bounds", floor_bounds)
+        model_options = {"mpc_sensors": True}
+        if direct_goal:
+            model_options["actuator_power_sensors"] = True
         if requested_bounds is None or np.array_equal(requested_bounds, DEFAULT_FLOOR_BOUNDS):
-            self.model = load_g1_model(mpc_sensors=True)
+            self.model = load_g1_model(**model_options)
             # Project experiments can supply a custom floor through the model loader.
             # Reuse that floor when both loaders already produced the same geometry.
             if floor_bounds is not None and not np.allclose(get_floor_bounds(self.model), floor_bounds, rtol=0, atol=1e-12):
-                self.model = load_g1_model(mpc_sensors=True, floor_bounds=floor_bounds)
+                self.model = load_g1_model(**model_options, floor_bounds=floor_bounds)
         else:
-            self.model = load_g1_model(mpc_sensors=True, floor_bounds=floor_bounds)
+            self.model = load_g1_model(**model_options, floor_bounds=floor_bounds)
+        self.point_goal = None
+        if direct_goal:
+            self.name = "DIAL-MPC point goal and absolute mechanical work"
+            self.point_goal = PointGoalWork(self.model, c["goal_offset"], c.get("work_weight", .01))
         if self.model.na or self.model.npluginstate:
             raise ValueError("The state-only G1 controller requires no actuator activation or plugin state")
         self.model.opt.timestep = env.physics_dt
+        self._torso = self.model.body("torso_link").id
+        self._floor_bounds = get_floor_bounds(self.model)
         # Explicitly reproduce the plant's actuator and dynamics parameters.
         for name in ("body_mass", "body_inertia", "geom_friction", "dof_damping",
                      "actuator_gainprm", "actuator_biasprm", "actuator_ctrlrange", "actuator_forcerange"):
@@ -74,6 +102,7 @@ class DIALController:
         self.nthread = max(1, min(int(c.get("threads", 8)), os.cpu_count() or 1))
         self.data = [mujoco.MjData(self.model) for _ in range(self.nthread)]
         mujoco.mj_setConst(self.model, self.data[0])
+        self.force_observer = ForceObserver(self.model, self.control_dt) if self.wind_prediction in force_modes else None
         self._observation_data = mujoco.MjData(self.model)
         self.rollout = mujoco.rollout.Rollout(nthread=self.nthread)
         self.active = np.asarray(c.get("active_actuators", list(range(12))), dtype=int)
@@ -102,13 +131,22 @@ class DIALController:
     def reset(self, seed=0):
         if self.goal_steering:
             self.reference.reset()
+        if self.point_goal is not None:
+            self.point_goal.set_origin(self.initial_qpos)
         self.optimizer = DIALOptimizer(len(self.active), self.dial_config, seed=seed)
+        self._wind_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(1,)))
+        self._winds = np.zeros((1, 2))
+        self._forces = np.zeros((1, 2))
+        if self.force_observer is not None:
+            self.force_observer.reset()
+            self._previous_observation = self._previous_command = None
+            self._observer_run_seed = seed
         self.nodes = np.zeros((self.dial_config.knot_intervals + 1, len(self.active)))
         self._first = True
         self.last_plan_info = {}
 
     def _rollout_cost(self, candidates):
-        n, length, _ = candidates.shape
+        n = len(candidates)
         horizon = self.dial_config.horizon_steps
         base = self._reference_controls[None, :horizon, :]
         targets = np.broadcast_to(base, (n, horizon, self.model.nu)).copy()
@@ -116,13 +154,31 @@ class DIALController:
         targets = np.clip(targets, self.model.actuator_ctrlrange[:, 0], self.model.actuator_ctrlrange[:, 1])
         controls = np.repeat(targets, self.substeps, axis=1)
         control_spec = int(mujoco.mjtState.mjSTATE_CTRL)
+        if self.wind_prediction != "none":
+            controls = wind_rollout_inputs(controls, self.model, self._torso, self._forces)
+            control_spec |= int(mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         states, sensors = self.rollout.rollout(self.model, self.data, self._initial_state[None], controls,
                                               control_spec=control_spec,
                                               initial_warmstart=np.zeros((1, self.model.nv)))
-        # MuJoCo position sensors describe the integration interval start.
-        # Select one per control interval and compare with the matching reference.
-        y = sensors[:, ::self.substeps]
         s = states[:, self.substeps - 1::self.substeps]
+        if self.point_goal is not None:
+            result = self.point_goal.cost(s, sensors)
+        else:
+            result = self._tracking_cost(candidates, s, sensors)
+        # Divergent rollouts repeat time; they must not become low-cost candidates.
+        divergent = np.any(np.diff(states[..., 0], axis=1) <= 0., axis=1)
+        result[divergent] = 1e8
+        costs = np.nan_to_num(result, nan=1e8, posinf=1e8, neginf=1e8).reshape(n, -1)
+        if self.record_predictions:
+            falls, exits = pelvis_terminations(s, self._floor_bounds)
+            self._wind_outcomes = (costs, falls.reshape(costs.shape), exits.reshape(costs.shape),
+                                   divergent.reshape(costs.shape))
+        return costs.mean(axis=1) if self.wind_prediction != "none" else costs[:, 0]
+
+    def _tracking_cost(self, candidates, s, sensors):
+        # Position sensors describe interval starts; joint states describe interval ends.
+        y = sensors[:, ::self.substeps]
+        horizon = self.dial_config.horizon_steps
         ref = self._cost_reference
         w = self.weights
         com = y[..., self.sensor_slices["com"]]
@@ -148,14 +204,11 @@ class DIALController:
         cost += w["foot_slip"] * np.sum(footvel[..., :2]**2 * ref["stance"][None, ..., None], axis=(-1, -2))
         joint_indices = 1 + self.model.jnt_qposadr[self.model.actuator_trnid[:, 0]]
         cost += w["joint"] * np.mean((s[..., joint_indices] - self._joint_reference[None])**2, axis=-1)
-        cost += w["residual"] * np.mean(candidates[:, :horizon]**2, axis=-1)
+        residual_cost = w["residual"] * np.mean(candidates[:, :horizon]**2, axis=-1)
+        cost += np.repeat(residual_cost, len(self._forces), axis=0)
         fallen = (com[..., 2] < .45) | (2 * np.sum(quat[..., 1:3]**2, axis=-1) > .5)
         cost += 1e4 * fallen
-        # Divergent rollouts repeat time; they must not become low-cost candidates.
-        divergent = np.any(np.diff(states[..., 0], axis=1) <= 0., axis=1)
-        result = np.mean(cost, axis=1)
-        result[divergent] = 1e8
-        return np.nan_to_num(result, nan=1e8, posinf=1e8, neginf=1e8)
+        return np.mean(cost, axis=1)
 
     def act(self, observation: RobotObservation):
         started = time.perf_counter()
@@ -167,6 +220,8 @@ class DIALController:
                 or qvel.shape != (self.model.nv,) or not np.all(np.isfinite(qpos))
                 or not np.all(np.isfinite(qvel))):
             raise ValueError("Robot observation must have finite time and correctly shaped finite qpos/qvel")
+        if self.point_goal is not None and self._first:
+            self.point_goal.set_origin(qpos)
         # Build the state from the explicit observation, never from plant
         # force arrays, acceleration, contact forces or solver warm-start.
         mujoco.mj_resetData(self.model, self._observation_data)
@@ -175,9 +230,21 @@ class DIALController:
         self._observation_data.qvel[:] = qvel
         self._initial_state = np.zeros(mujoco.mj_stateSize(self.model, mujoco.mjtState.mjSTATE_FULLPHYSICS))
         mujoco.mj_getState(self.model, self._observation_data, self._initial_state, mujoco.mjtState.mjSTATE_FULLPHYSICS)
+        if self.goal_steering or self.wind_prediction == "six_hypotheses":
+            mujoco.mj_forward(self.model, self._observation_data)
+        if self.wind_prediction == "six_hypotheses":
+            self._winds = sample_hypotheses(self._wind_rng, self.hypothesis_speeds)
+            self._forces = torso_forces(self.model, self._observation_data, self._torso, self._winds)
+        if self.force_observer is not None:
+            if self._previous_observation is not None:
+                if np.isclose(t - self._previous_observation.time, self.control_dt, atol=1e-9, rtol=0.):
+                    self.force_observer.update(self._previous_observation, self._previous_command, observation)
+                else:
+                    self.force_observer.reset()
+            estimate = self.force_observer.estimate
+            self._forces = estimate.hypotheses(zero_center=self.wind_prediction == "zero_center_force")
         if self.goal_steering:
             # Reconstruct soles and pelvis heading solely from the observed robot state.
-            mujoco.mj_forward(self.model, self._observation_data)
             rotation = self._observation_data.xmat[self.model.body("pelvis").id]
             measured_heading = float(np.arctan2(rotation[3], rotation[0]))
             feet_xy = np.stack([self._observation_data.sensordata[self.sensor_slices[name]][:2]
@@ -191,15 +258,48 @@ class DIALController:
         if not self._first:
             self.nodes = self.optimizer.shift(self.nodes, tail_action=np.zeros(len(self.active)))
         count = self.dial_config.init_iterations if self._first else self.dial_config.iterations
-        result = self.optimizer.optimize(self.nodes, self._rollout_cost, iterations=count)
+        result = self.optimizer.optimize(self.nodes, self._rollout_cost, iterations=count,
+                                         selection=self.action_selection)
         self.nodes = result.nodes.copy()
         self._first = False
         target = self._reference_controls[0].copy()
         target[self.active] += self.action_scale * result.controls[0]
+        target = np.clip(target, self.model.actuator_ctrlrange[:, 0], self.model.actuator_ctrlrange[:, 1])
         self.last_plan_info = {"planning_s": time.perf_counter() - started,
                                "samples": self.dial_config.samples, "iterations": count,
                                "horizon_s": self.dial_config.horizon_steps * self.control_dt,
                                "diagnostics": result.diagnostics}
+        if self.record_predictions:
+            initial_costs, candidate_falls, _, _ = self._wind_outcomes
+            index = result.diagnostics[-1]["selected_candidate_index"]
+            selected = index
+            if selected is None:
+                # A weighted action may not equal any sampled candidate.
+                self._rollout_cost(result.controls[None])
+                selected = 0
+            costs, falls, exits, divergent = self._wind_outcomes
+            self.last_plan_info.update(
+                planning_s=time.perf_counter() - started, action_selection=self.action_selection,
+                candidate_count=len(initial_costs), wind_hypothesis_count=len(self._forces),
+                optimization_horizon_rollouts=count * len(initial_costs) * len(self._forces),
+                selected_plan_diagnostic_rollouts=len(self._forces) if index is None else 0,
+                hypothesis_torso_forces_xy_N=self._forces.tolist(),
+                candidate_predicted_fall_counts=candidate_falls.sum(axis=1).tolist(),
+                selected_candidate_index=index, selected_costs_by_wind=costs[selected].tolist(),
+                selected_predicted_falls_by_wind=falls[selected].tolist(),
+                selected_predicted_exits_by_wind=exits[selected].tolist(),
+                selected_divergent_by_wind=divergent[selected].tolist())
+            if self.force_observer is None:
+                self.last_plan_info["wind_hypotheses_xy_mps"] = self._winds.tolist()
+            else:
+                self.last_plan_info.update(force_observer=estimate.diagnostics(), sampling_seed=self._observer_run_seed,
+                                           hypothesis_center_xy_N=(estimate.center_N.tolist()
+                                               if self.wind_prediction == "feedback_force" else [0., 0.]))
+                self._previous_observation = RobotObservation(t, qpos.copy(), qvel.copy())
+                self._previous_command = target.copy()
+        if self.point_goal is not None:
+            self.last_plan_info.update(goal_xy_m=self.point_goal.goal_xy.tolist(),
+                                       goal_distance_m=float(np.linalg.norm(qpos[:2] - self.point_goal.goal_xy)))
         if self.goal_steering:
             self.last_plan_info.update(goal_xy_m=self.reference.goal_xy.tolist(),
                                        goal_distance_m=float(np.linalg.norm(self.reference.goal_xy - qpos[:2])),
@@ -207,22 +307,48 @@ class DIALController:
                                        desired_heading_rad=float(preview["yaw"][0]),
                                        horizon_end_desired_heading_rad=float(preview["yaw"][-1]),
                                        planned_com_xy_m=self._cost_reference["com"][:, :2].tolist())
-        return np.clip(target, self.model.actuator_ctrlrange[:, 0], self.model.actuator_ctrlrange[:, 1])
+        return target
 
     def metadata(self):
         metadata = {"method": "DIAL-MPC G1 CPU port", "config": self.config,
                 "plant": "full floating-base/contact MuJoCo dynamics with position-PD actuators",
                 "active_actuators": self.active.tolist(), "reference": self.reference.metadata(),
-                "wind_prediction": self.wind_prediction,
+                "wind_prediction": self.wind_prediction, "action_selection": self.action_selection,
                 "observation": "time,qpos,qvel", "external_load_access": "none",
                 "solver_warmstart": "zero; never copied from plant",
                 "state_estimation": "ideal simulator pose/velocity; hardware requires an estimator",
                 "future_random_disturbance_access": False, "real_time_claim": False}
+        if self.wind_prediction == "six_hypotheses":
+            metadata.update(hypothesis_speeds_mps=self.hypothesis_speeds.tolist(),
+                            wind_hypothesis_model="Three independent uniform world azimuths with opposite pairs. "
+                            "Redrawn per control update with SeedSequence(MPC seed, spawn_key=(1,)). "
+                            "Equal-weight mean cost over six futures per candidate.",
+                            internal_drag="Horizontal lumped torso CoM drag with 0.25 m^2, Cd=1, rho=1.225 kg/m^3. "
+                            "Each force uses the observed torso velocity and is held fixed over the preview.")
+        if self.force_observer is not None:
+            observer = self.force_observer
+            metadata.update(force_observer=dict(
+                estimation="Horizontal equivalent torso force from five finite-difference one-control-step "
+                           "predictions per observed interval, the previous clipped target and observed G1 velocities.",
+                force_frame="world XY at torso CoM, newtons", max_intervals=observer.window,
+                finite_difference_N=observer.probe_N, ridge_prior_scale_N=observer.prior_scale_N,
+                center_limit_N=observer.center_limit_N, radius_limits_N=[observer.min_radius_N, observer.max_radius_N],
+                velocity_residual_scales=observer.velocity_scale.tolist(),
+                objective="Equal mean candidate cost over six persistent torso forces on a fixed world-frame hexagon.",
+                center="estimated" if self.wind_prediction == "feedback_force" else "zero"))
         if self.goal_steering:
             metadata.update(reference_mode="goal_steering", goal_xy_m=self.reference.goal_xy.tolist(),
                             goal_offset_xy_m=self.config["goal_offset"], goal_radius_m=self.config["goal_radius"],
                             max_turn_per_step_rad=self.config["max_turn_per_step"])
+        if self.point_goal is not None:
+            metadata["reference"] = {**metadata["reference"], "kind": "straight time-indexed G1 IK action proposal"}
+            metadata.update(objective=self.objective, work_weight=self.point_goal.work_weight,
+                            reference_mode="straight_gait_proposal", goal_xy_m=self.point_goal.goal_xy.tolist(),
+                            goal_offset_xy_m=self.point_goal.offset.tolist(), goal_radius_m=self.config.get("goal_radius", .10),
+                            reference_pelvis_height_m=self.point_goal.height)
         return metadata
 
     def close(self):
         self.rollout.close()
+        if self.force_observer is not None:
+            self.force_observer.close()

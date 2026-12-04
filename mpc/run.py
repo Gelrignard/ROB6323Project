@@ -1,7 +1,8 @@
-"""Run actual G1 DIAL-MPC dynamics in calm, impulsive-load and vortex cases.
+"""Run the G1 walker with DIAL-MPC on the CPU.
 
-The CPU planner runs synchronously: reported wall time is not real-time
-performance. No policy checkpoint or reinforcement learning is involved.
+The default trial walks toward a goal 10 metres ahead in a 25%-scale vortex.
+The planner estimates horizontal force from robot motion. CPU planning runs
+synchronously on each control step.
 The CLI returns success when every goal trial records an upright entry and
 has no integration or controller error. Other trials must complete their duration.
 """
@@ -24,6 +25,9 @@ from .observation import RobotObservation
 
 CASES = ("calm", "random", "tornado")
 DEFAULT_GOAL_RADIUS = .10
+MPC_DIR = Path(__file__).resolve().parent
+DEFAULT_CONTROLLER = MPC_DIR / "configs" / "g1_steering_force.json"
+DEFAULT_OUTPUT = MPC_DIR.parent / "outputs" / "dial_mpc" / "force_steering"
 
 
 def json_value(value):
@@ -260,19 +264,19 @@ def run_case(args, scenario):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES),
-                        help="calm: native walking without aerodynamic/injected loads; other cases retain surface drag")
-    parser.add_argument("--duration", type=float, default=4.)
+    parser.add_argument("--cases", nargs="+", choices=CASES, default=["tornado"],
+                        help="physical conditions to run (default tornado). Calm disables aerodynamic and injected loads")
+    parser.add_argument("--duration", type=float, default=65., help="simulated seconds (default %(default)s)")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--goal-offset", type=float, nargs=2, metavar=("DX", "DY"),
                         help="point goal in world metres relative to the initial pelvis position")
     parser.add_argument("--goal-radius", type=float, help="goal tolerance in metres (default 0.10; overrides config)")
-    parser.add_argument("--controller-config", default=str(Path(__file__).parent / "configs" / "g1_demo.json"),
-                        help="DIALController configuration JSON (default: validated G1 demo settings)")
-    parser.add_argument("--wind-scale", type=float, default=1., help="wind speed multiplier for tornado case")
+    parser.add_argument("--controller-config", type=Path, default=DEFAULT_CONTROLLER,
+                        help="DIALController configuration JSON (default g1_steering_force.json)")
+    parser.add_argument("--wind-scale", type=float, default=.25, help="tornado wind speed multiplier (default %(default)s)")
     parser.add_argument("--disturbance-strength", type=float, default=.2, help="fraction of 150N/20Nm/30Nm event peaks")
     parser.add_argument("--surface-patches", type=int, default=4096)
-    parser.add_argument("--output", default="outputs/dial_mpc/demo",
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
                         help="run directory (default: %(default)s); each case directory must be empty")
     parser.add_argument("--video", action="store_true")
     args = parser.parse_args(argv)

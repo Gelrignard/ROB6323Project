@@ -1,11 +1,18 @@
-# Walking experiments under wind
+# Comparing walking stability and wind tolerance
 
-The DIAL-MPC entry points run the project's Unitree G1 MuJoCo simulation. Run these commands in PowerShell from the repository root after installing the project requirements. Generated recordings, tables and summaries go under the git-ignored `outputs/experiments/dial_mpc/` directory. A fresh checkout can reproduce both experiments.
+Use these protocols to compare DIAL-MPC, PPO and SAC under the same goal and physical wind field. The registered DIAL-MPC evaluation defaults to the legacy goal-steering walker with zero predicted load. The active wind-aware controller uses the same protocols when selected with `--controller-config mpc/configs/g1_steering_force.json`. Run the commands from the repository root after installing the project dependencies. Episode recordings, tables and reports are written under the Git-ignored `outputs/experiments/dial_mpc/` directory.
 
 ## Maximum tested wind speed
 
 ```powershell
 .\.venv\Scripts\python.exe -m experiments.dial_mpc.max_wind --scales 0 .25 .5 .75 1 --seeds 7 8 9
+```
+
+To evaluate the active wind-aware controller and keep the registered legacy recordings available, use a separate result directory.
+
+```powershell
+$windAware = 'outputs/experiments/dial_mpc/max_wind_wind_aware'
+python -m experiments.dial_mpc.max_wind --scales 0 .25 .5 .75 1 --seeds 7 8 9 --controller-config mpc/configs/g1_steering_force.json --output $windAware
 ```
 
 Each trial starts from the same pose and aims for a point 10 m along world +x from the initial pelvis. A trial passes if the pelvis enters the 0.10 m goal disk while upright and the robot stays upright and inside the arena through the 65 s limit. Arrival can occur before the limit. A fall after arrival counts as a failure. Record the first upright entry time, survival time and failure reason for each trial.
@@ -23,7 +30,7 @@ $cases = Get-ChildItem outputs/experiments/dial_mpc/max_wind/runs -Recurse -Filt
 .\.venv\Scripts\python.exe -m experiments.dial_mpc.stability --runs $cases
 ```
 
-To run stability independently, use `python -m experiments.dial_mpc.stability --scales 0 .25 1 --seeds 7`. Both entry points accept `--output` for a different directory under `outputs/`, and `--runs` for explicit recorded case directories. When scoring existing wind trials, supply the matching grid, seeds and task settings.
+For an active-controller sweep, collect the `experiment_trial.json` files from `$windAware/runs` and pass those case directories to `--runs`. To run stability independently, use `python -m experiments.dial_mpc.stability --scales 0 .25 1 --seeds 7`. Both entry points accept `--output` for a different directory under `outputs/`, and `--runs` for explicit recorded case directories. When scoring existing wind trials, supply the matching grid, seeds and task settings.
 
 At each 20 ms control frame, including the initial and terminal frames, compute the nominal capture point `c_xy + v_xy / sqrt(g/h)`. Here `c` and `v` are the whole-body center of mass and its velocity, and `h` is its height above the flat floor. Form the convex hull of foot–floor contact points with individual normal force above 1 N. The signed distance to the hull boundary is positive inside, zero on the boundary and negative outside. For one contact point or a line segment, use the negative Euclidean distance to that point or segment. With no loaded foot contact, the margin is undefined. Wind affects the measured state and contacts. The formula uses the nominal gravity model and does not predict a wind-adjusted capture boundary.
 

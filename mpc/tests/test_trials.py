@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from experiments.dial_mpc.common import OUTPUT_ROOT, REPO, add_trial_arguments, output_dir, run_trial, trial_settings
+from mpc.trials import OUTPUT_ROOT, REPO, add_trial_arguments, output_dir, run_trial, trial_settings
 
 
 class TrialRecordingTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class TrialRecordingTests(unittest.TestCase):
                 for name in ("trajectory.npz", "model.mjb", "planner.json"):
                     (case / name).touch()
 
-            with patch("experiments.dial_mpc.common.run_case", side_effect=record) as run:
+            with patch("mpc.trials.run_case", side_effect=record) as run:
                 first = run_trial("calm", 0., 7, settings, tmp)
                 self.assertEqual(first, run_trial("calm", 0., 7, settings, tmp))
                 self.assertEqual(run.call_count, 1)

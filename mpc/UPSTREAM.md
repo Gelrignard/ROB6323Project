@@ -89,7 +89,7 @@ horizons, state-time indices or cost terms equivalent.
   [H1 stepping](https://github.com/LeCAR-Lab/dial-mpc/blob/871c84f1cefbe9fa9d83a06b05ab4f0243c1a05c/dial_mpc/envs/unitree_h1_env.py#L171-L181)
 - **Unknown-disturbance interface:** our runtime input is only
   `RobotObservation(time, qpos, qvel)`. Prediction uses an independent model
-  with zero external loads and zero solver acceleration warmstart. It
+  with zero solver acceleration warm start. The project baseline predicts zero external load. The active goal-steering controller tests six torso forces centered on a motion-derived estimate. It
   receives neither force measurements nor field/event parameters. The
   shifted previous action plan remains available. This is a project-specific
   information boundary, not a reproduction of an upstream robustness
@@ -103,7 +103,7 @@ horizons, state-time indices or cost terms equivalent.
 For a concrete budget comparison, the pinned
 [H1 jog configuration](https://github.com/LeCAR-Lab/dial-mpc/blob/871c84f1cefbe9fa9d83a06b05ab4f0243c1a05c/dial_mpc/examples/unitree_h1_jog.yaml)
 and [base optimizer defaults](https://github.com/LeCAR-Lab/dial-mpc/blob/871c84f1cefbe9fa9d83a06b05ab4f0243c1a05c/dial_mpc/core/dial_config.py)
-differ from our [G1 demonstration settings](configs/g1_demo.json):
+differ from our [G1 demonstration settings](tests/configs/g1_demo.json):
 
 | Setting | Upstream H1 jog example | Our G1 demonstration |
 | --- | --- | --- |
