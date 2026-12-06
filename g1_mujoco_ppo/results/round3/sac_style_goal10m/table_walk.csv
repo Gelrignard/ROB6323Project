@@ -1,0 +1,10 @@
+speed_1m,speed_10m_ref,strict,survived,runs,from+0_steady_strict,from+0_steady_survived,from+0_gusts_strict,from+0_gusts_survived,from+90_steady_strict,from+90_steady_survived,from+90_gusts_strict,from+90_gusts_survived,from+180_steady_strict,from+180_steady_survived,from+180_gusts_strict,from+180_gusts_survived,from-90_steady_strict,from-90_steady_survived,from-90_gusts_strict,from-90_gusts_survived
+0,0.0,0,0,160,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+7,9.7,1,1,160,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0
+14,19.4,2,59,160,0,20,0,19,0,2,0,5,0,0,0,1,0,3,2,9
+20,27.8,0,50,160,0,2,0,2,0,19,0,6,0,2,0,0,0,16,0,3
+23,31.9,0,21,160,0,3,0,0,0,11,0,0,0,2,0,0,0,4,0,1
+25,34.7,0,1,160,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0
+26,36.1,0,0,160,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+28,38.9,0,0,160,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+30,41.7,0,0,160,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

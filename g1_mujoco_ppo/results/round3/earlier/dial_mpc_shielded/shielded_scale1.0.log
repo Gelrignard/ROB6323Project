@@ -1,0 +1,30 @@
+tornado: 0.18/65.00 simulated seconds, x=0.971 m, z=0.737 m, last plan 1.429 s
+tornado: 0.38/65.00 simulated seconds, x=0.968 m, z=0.737 m, last plan 1.604 s
+tornado: 0.50/65.00 simulated seconds, x=0.969 m, z=0.737 m, last plan 1.488 s
+tornado: 0.70/65.00 simulated seconds, x=0.971 m, z=0.740 m, last plan 1.704 s
+tornado: 0.92/65.00 simulated seconds, x=0.972 m, z=0.735 m, last plan 1.388 s
+tornado: 1.00/65.00 simulated seconds, x=0.974 m, z=0.738 m, last plan 1.490 s
+tornado: 1.22/65.00 simulated seconds, x=0.981 m, z=0.727 m, last plan 1.184 s
+tornado: 1.44/65.00 simulated seconds, x=1.019 m, z=0.733 m, last plan 1.472 s
+tornado: 1.50/65.00 simulated seconds, x=1.033 m, z=0.739 m, last plan 1.864 s
+tornado: 1.70/65.00 simulated seconds, x=1.090 m, z=0.743 m, last plan 1.561 s
+tornado: 1.92/65.00 simulated seconds, x=1.114 m, z=0.731 m, last plan 0.975 s
+tornado: 2.00/65.00 simulated seconds, x=1.130 m, z=0.729 m, last plan 0.888 s
+tornado: 2.38/65.00 simulated seconds, x=1.197 m, z=0.734 m, last plan 0.795 s
+tornado: 2.50/65.00 simulated seconds, x=1.218 m, z=0.721 m, last plan 0.908 s
+tornado: 2.86/65.00 simulated seconds, x=1.294 m, z=0.724 m, last plan 0.693 s
+tornado: 3.00/65.00 simulated seconds, x=1.321 m, z=0.722 m, last plan 0.864 s
+tornado: 3.38/65.00 simulated seconds, x=1.406 m, z=0.761 m, last plan 0.744 s
+tornado: 3.50/65.00 simulated seconds, x=1.432 m, z=0.750 m, last plan 0.760 s
+tornado: 3.88/65.00 simulated seconds, x=1.482 m, z=0.694 m, last plan 0.860 s
+tornado: 4.00/65.00 simulated seconds, x=1.499 m, z=0.687 m, last plan 0.892 s
+{
+  "scenario": "tornado",
+  "elapsed_simulation_s": 4.219999999999757,
+  "forward_progress_m": 0.5766625011085498,
+  "goal_success": false,
+  "first_upright_goal_entry_s": null,
+  "terminal_goal_distance_m": 9.524467231646897,
+  "failure_reason": "pelvis_height_or_tilt_limit",
+  "wall_seconds": 245.55787120900004
+}

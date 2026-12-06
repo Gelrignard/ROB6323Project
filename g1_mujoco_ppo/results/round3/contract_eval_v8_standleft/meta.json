@@ -1,0 +1,1 @@
+{"checkpoint": "<project>/runs_rl/wind/20261204-200248-stage3_v8_standleft/checkpoints/000070123520", "seeds": 5, "max_time": 900.0, "walk_speed": 0.6, "assisted": false, "drag": "shielded (JAX port)", "mass_kg": 33.341142000000005}

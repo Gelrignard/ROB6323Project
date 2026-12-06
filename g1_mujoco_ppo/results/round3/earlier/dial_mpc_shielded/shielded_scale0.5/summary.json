@@ -1,0 +1,439 @@
+{
+  "controller": "DIAL-MPC G1 CPU port",
+  "scenario": "tornado",
+  "seed": 7,
+  "model": "Unitree G1 29-DoF; full floating-base/contact MuJoCo dynamics",
+  "actuation": "29 force-limited joint-position actuators; targets optimized by the controller",
+  "execution": "synchronous offline CPU planning; no real-time claim",
+  "requested_duration_s": 65.0,
+  "elapsed_simulation_s": 65.00000000002991,
+  "completed_requested_duration": true,
+  "failure_reason": null,
+  "walking_success": true,
+  "walking_success_definition": "finish without failure; >=60% commanded forward travel; both feet land at least once; planar velocity RMSE<0.25m/s",
+  "command_speed_mps": 0.18,
+  "forward_progress_m": 10.050215866409966,
+  "velocity_tracking_rmse_mps": 0.22898025533313465,
+  "left_right_liftoffs": [
+    43,
+    53
+  ],
+  "left_right_landings": [
+    43,
+    53
+  ],
+  "left_right_max_sole_height_m": [
+    0.04431602195513042,
+    0.04338930943507464
+  ],
+  "minimum_pelvis_height_m": 0.7237262779094474,
+  "minimum_upright_cosine": 0.9981640875091005,
+  "wall_seconds": 1837.444135096,
+  "planner_mean_seconds": 0.5545260085723049,
+  "planner_p95_seconds": 0.8031759333500075,
+  "control_dt_s": 0.02,
+  "physics_dt_s": 0.002,
+  "controller_config": {
+    "duration": 65.0,
+    "speed": 0.18,
+    "step_duration": 0.65,
+    "walk_start": 0.7,
+    "double_support_fraction": 0.3,
+    "swing_height": 0.04,
+    "com_lowering": 0.04,
+    "samples": 64,
+    "horizon_steps": 20,
+    "knot_intervals": 5,
+    "iterations": 3,
+    "init_iterations": 6,
+    "temperature": 0.05,
+    "sigma": 0.5,
+    "horizon_decay": 0.9,
+    "trajectory_decay": 0.4,
+    "freeze_first": false,
+    "action_scale": 0.2,
+    "active_actuators": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "threads": 8,
+    "wind_prediction": "none",
+    "weights": {
+      "com_xy": 100.0,
+      "com_z": 600.0,
+      "velocity": 8.0,
+      "orientation": 500.0,
+      "foot_xy": 100.0,
+      "foot_z": 1500.0,
+      "joint": 1.0,
+      "residual": 0.1,
+      "foot_slip": 0.25
+    },
+    "goal_offset": [
+      10.0,
+      0.0
+    ],
+    "goal_radius": 0.1
+  },
+  "controller_metadata": {
+    "method": "DIAL-MPC G1 CPU port",
+    "config": {
+      "duration": 65.0,
+      "speed": 0.18,
+      "step_duration": 0.65,
+      "walk_start": 0.7,
+      "double_support_fraction": 0.3,
+      "swing_height": 0.04,
+      "com_lowering": 0.04,
+      "samples": 64,
+      "horizon_steps": 20,
+      "knot_intervals": 5,
+      "iterations": 3,
+      "init_iterations": 6,
+      "temperature": 0.05,
+      "sigma": 0.5,
+      "horizon_decay": 0.9,
+      "trajectory_decay": 0.4,
+      "freeze_first": false,
+      "action_scale": 0.2,
+      "active_actuators": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "threads": 8,
+      "wind_prediction": "none",
+      "weights": {
+        "com_xy": 100.0,
+        "com_z": 600.0,
+        "velocity": 8.0,
+        "orientation": 500.0,
+        "foot_xy": 100.0,
+        "foot_z": 1500.0,
+        "joint": 1.0,
+        "residual": 0.1,
+        "foot_slip": 0.25
+      },
+      "goal_offset": [
+        10.0,
+        0.0
+      ],
+      "goal_radius": 0.1,
+      "max_turn_per_step": 0.12
+    },
+    "plant": "full floating-base/contact MuJoCo dynamics with position-PD actuators",
+    "active_actuators": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "reference": {
+      "kind": "goal-directed alternating touchdown references",
+      "source": "measured sole anchors, bounded heading and step length, bounded LIP sway, articulated IK",
+      "goal_xy_m": [
+        10.974601155853232,
+        5.002726000073414
+      ],
+      "goal_radius_m": 0.1,
+      "max_turn_per_step_rad": 0.12,
+      "speed_mps": 0.18,
+      "step_duration_s": 0.65,
+      "com_height_m": 0.6537161337364737,
+      "sample_dt_s": 0.02,
+      "swing_height_m": 0.04,
+      "plant_state_prescribed": false,
+      "ik": {
+        "kinematic_only": true,
+        "solved_frames": 5350,
+        "max_foot_error_m": 3.2631381413971833e-09,
+        "max_com_error_m": 5.011727895830652e-09,
+        "max_foot_orientation_error_rad": 3.684692394987673e-08,
+        "com_height_m": 0.6537161337364737
+      },
+      "approximated_ik_frames": 0
+    },
+    "wind_prediction": "none",
+    "observation": "time,qpos,qvel",
+    "external_load_access": "none",
+    "solver_warmstart": "zero; never copied from plant",
+    "state_estimation": "ideal simulator pose/velocity; hardware requires an estimator",
+    "future_random_disturbance_access": false,
+    "real_time_claim": false,
+    "reference_mode": "goal_steering",
+    "goal_xy_m": [
+      10.974601155853232,
+      5.002726000073414
+    ],
+    "goal_offset_xy_m": [
+      10.0,
+      0.0
+    ],
+    "goal_radius_m": 0.1,
+    "max_turn_per_step_rad": 0.12
+  },
+  "drag_model": "shielded",
+  "wind_scale": 0.5,
+  "wind_config": {
+    "map_size_m": 100.0,
+    "center_m": [
+      50.0,
+      50.0
+    ],
+    "core_radius_m": 12.0,
+    "peak_tangential_speed_mps": 12.0,
+    "peak_inflow_speed_mps": 1.0,
+    "patch_origin_m": [
+      68.0,
+      45.0
+    ],
+    "patch_size_m": 10.0,
+    "air_density_kg_m3": 1.225,
+    "drag_coefficient": 1.0,
+    "projected_area_m2": 0.25
+  },
+  "wind_field": {
+    "kind": "tornado",
+    "velocity_mps": [
+      8.0,
+      0.0,
+      0.0
+    ],
+    "scale": 1.0,
+    "center_m": [
+      50.0,
+      50.0
+    ],
+    "core_radius_m": 12.0,
+    "tangential_speed_mps": 12.0,
+    "inflow_speed_mps": 1.0,
+    "center_velocity_mps": [
+      0.15,
+      0.0
+    ],
+    "gust_amplitude_mps": [
+      4.0,
+      0.0,
+      0.0
+    ],
+    "gust_period_s": 3.0,
+    "gust_phase_rad": null,
+    "seed": 0,
+    "shear_mps_per_m": [
+      2.0,
+      0.0,
+      0.0
+    ],
+    "reference_height_m": 1.0,
+    "effective_gust_phase_rad": 4.002148315014479,
+    "coordinate_frame": "world Cartesian xyz, m and m/s",
+    "time_unit": "seconds",
+    "model": "prescribed field; no fluid feedback or CFD"
+  },
+  "disturbances": {
+    "config": {
+      "enabled": false,
+      "interval_s": [
+        0.35,
+        0.65
+      ],
+      "duration_s": [
+        0.12,
+        0.25
+      ],
+      "settle_time_s": 0.25,
+      "link_force_max_n": 150.0,
+      "link_torque_max_nm": 20.0,
+      "joint_torque_max_nm": 30.0,
+      "kind_probabilities": [
+        0.5,
+        0.2,
+        0.3
+      ],
+      "pulse_shape": "half_sine",
+      "body_names": [],
+      "joint_names": []
+    },
+    "seed": 100007,
+    "horizon_s": 65.0,
+    "strength": 0.2,
+    "events": [],
+    "link_frame": "world axes, forces and torques applied at each link COM",
+    "joint_frame": "generalized hinge-joint torque; floating-base DOFs excluded",
+    "schedule": "sampled once at reset; independent of controller state and sampling order"
+  },
+  "max_drag_force_N": 4.065392291452042,
+  "max_drag_torque_about_com_Nm": 0.2829846694378082,
+  "surface_model": {
+    "model": "shielded, calibrated per-part ellipsoid drag (MuJoCo baseline / PPO wind model)",
+    "parts": 36,
+    "parts_file": "<team repo>/g1_mujoco_ppo/g1_wind/drag_parts_down.npz",
+    "calibration_scale": 0.8766670777218383,
+    "whole_robot_cd_target": 1.15,
+    "cd_scale": 1.0,
+    "shielding_table_step_deg": 10.0,
+    "air_density_kg_m3": 1.225,
+    "body_torque_origin": "each body center of mass (xipos), for xfrc_applied",
+    "total_torque_origin": "whole-robot center of mass",
+    "limitations": [
+      "not CFD",
+      "shielding computed in the standing posture with arms at the stand pose and the waist upright",
+      "calibrated to Cd 1.15, not measured",
+      "parts are fitted ellipsoids"
+    ]
+  },
+  "initial_qpos": [
+    0.9746011558532326,
+    5.002726000073414,
+    0.7413203021483368,
+    1.0,
+    0.0,
+    0.0,
+    0.0,
+    -0.36079851537712543,
+    -0.003987436500811803,
+    0.0023669217546877994,
+    0.8031418295807985,
+    -0.44234803318734317,
+    0.00463701830373027,
+    -0.36072741182876267,
+    -0.003987555723802576,
+    0.002366609110341903,
+    0.8029881398676781,
+    -0.4422654465403369,
+    0.004636961251290956,
+    0.0,
+    0.0,
+    0.0,
+    0.2,
+    0.2,
+    0.0,
+    1.28,
+    0.0,
+    0.0,
+    0.0,
+    0.2,
+    -0.2,
+    0.0,
+    1.28,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "final_qpos": [
+    11.024817022263198,
+    5.037553279978301,
+    0.7365885375307087,
+    0.9983975703175523,
+    -0.0012466803715622985,
+    -0.01580495316927522,
+    -0.05432256278358475,
+    -0.4380757879818166,
+    -0.017854691517255456,
+    0.0057560653497287055,
+    0.8241608201702744,
+    -0.3552501102304657,
+    0.010980565895258138,
+    -0.24124967584903065,
+    0.07371951690128518,
+    0.1026226939406865,
+    0.8136158674126244,
+    -0.5356020026871529,
+    -0.02567463005181268,
+    -2.3596432959008647e-05,
+    0.000318898369102752,
+    -0.004281683026174188,
+    0.19939710043608422,
+    0.1973606493048417,
+    -0.00025136705449216106,
+    1.280176294190311,
+    -5.254334522562131e-06,
+    9.19787991133048e-05,
+    -5.475412103083816e-05,
+    0.19936276700028874,
+    -0.19691805736564605,
+    0.0003376010384296347,
+    1.2802223027490336,
+    -5.166594816540223e-06,
+    8.193714350667182e-05,
+    0.00010898970988702587
+  ],
+  "mujoco_warning_counts": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "state_convention": "actual integrated states, including initial and last valid physical state",
+  "load_convention": "loads at START of every 0.002s physics step; separate timestamps",
+  "goal_offset_xy_m": [
+    10.0,
+    0.0
+  ],
+  "goal_xy_m": [
+    10.974601155853232,
+    5.002726000073414
+  ],
+  "goal_radius_m": 0.1,
+  "floor_bounds_xy_m": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      16.0,
+      10.0
+    ]
+  ],
+  "initial_xy_m": [
+    0.9746011558532326,
+    5.002726000073414
+  ],
+  "terminal_xy_m": [
+    11.024817022263198,
+    5.037553279978301
+  ],
+  "goal_success": true,
+  "goal_success_definition": "first sampled pelvis entry into the goal disk while upright and inside the arena; recording continues",
+  "first_upright_goal_entry_s": 52.220000000017855,
+  "terminal_goal_distance_m": 0.061111150086353705,
+  "minimum_goal_distance_m": 0.0029928241801495284,
+  "minimum_upright_goal_distance_m": 0.0029928241801495284,
+  "goal_progress_m": 9.938888849913646,
+  "along_goal_direction_m": 10.050215866409966,
+  "cross_track_displacement_m": 0.034827279904886765,
+  "lateral_displacement_world_y_m": 0.034827279904886765,
+  "initial_pelvis_heading_rad": 0.0,
+  "terminal_pelvis_heading_rad": -0.10870006056534194,
+  "terminal_travel_bearing_rad": 0.0034653126819526527
+}
