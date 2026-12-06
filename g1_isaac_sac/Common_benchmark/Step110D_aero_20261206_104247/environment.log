@@ -1,0 +1,5 @@
+JAX: 0.6.2
+MuJoCo: 3.4.0
+NumPy: 2.2.6
+Backend: gpu
+Devices: [CudaDevice(id=0)]

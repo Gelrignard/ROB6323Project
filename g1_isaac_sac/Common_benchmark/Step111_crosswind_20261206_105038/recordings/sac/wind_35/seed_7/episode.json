@@ -1,0 +1,16 @@
+{
+  "method": "sac",
+  "wind_mps": 35.0,
+  "episode": "7",
+  "status": "failed",
+  "elapsed_s": 2.92,
+  "reason": "fall",
+  "forward_progress_m": 1.3804934263108395,
+  "foot_landings": [
+    17,
+    21
+  ],
+  "controller": "SAC with longitudinal PI, lateral and heading feedback",
+  "video_error": null,
+  "video_frames": 146
+}

@@ -1,0 +1,60 @@
+Failed to import mujoco_warp: No module named 'warp.context'
+worst pelvis-moment case: log 0 35.0 pose 3 CPU [-0.545 -2.001 -0.276] MJX [ 0.127 -2.218 -0.277] force [ 62.29 171.93 -12.18]
+{
+ "n_cases": 192,
+ "check1_force_rel_err_max": 6.0295170662639375e-06,
+ "check1_moment_rel_err_max": 6.144131262395886e-05,
+ "check2_force_rel_err_median": 0.0012559032178639617,
+ "check2_force_rel_err_max": 0.011224323613568425,
+ "check2_moment_rel_err_median": 0.029620027577191343,
+ "check2_moment_rel_err_max": 0.33755716850432455,
+ "check2_ground_moment_rel_err_median": 0.005497139883431715,
+ "check2_ground_moment_rel_err_max": 0.013647471063701353,
+ "dryden": {
+  "5.0": {
+   "sigma_u_over_mean": 0.20966248214244843,
+   "sigma_v_over_mean": 0.196804478764534,
+   "target": 0.1962978167330517,
+   "u_time_scale_s": 5.202,
+   "target_time_scale_s": 4.610960122320442
+  },
+  "15.0": {
+   "sigma_u_over_mean": 0.2040271759033203,
+   "sigma_v_over_mean": 0.19746710360050201,
+   "target": 0.1962978167330517,
+   "u_time_scale_s": 1.702,
+   "target_time_scale_s": 1.5369867074401473
+  },
+  "30.0": {
+   "sigma_u_over_mean": 0.20131245255470276,
+   "sigma_v_over_mean": 0.19859179854393005,
+   "target": 0.1962978167330517,
+   "u_time_scale_s": 0.902,
+   "target_time_scale_s": 0.7684933537200737
+  }
+ }
+}
+    0 deg   3.0 m/s  CPU     1.81 N  MJX     1.81 N (0.00%)  moment    0.20 /    0.20 N m (2.25%)  ground    1.21 /    1.20 (0.37%)
+    0 deg  10.0 m/s  CPU    20.07 N  MJX    20.07 N (0.00%)  moment    2.20 /    2.25 N m (2.25%)  ground   13.41 /   13.36 (0.37%)
+    0 deg  20.0 m/s  CPU    80.28 N  MJX    80.28 N (0.00%)  moment    8.80 /    9.00 N m (2.25%)  ground   53.63 /   53.43 (0.37%)
+    0 deg  35.0 m/s  CPU   245.83 N  MJX   245.83 N (0.00%)  moment   26.96 /   27.56 N m (2.25%)  ground  164.23 /  163.62 (0.37%)
+   45 deg   3.0 m/s  CPU     1.75 N  MJX     1.75 N (0.00%)  moment    0.36 /    0.36 N m (1.19%)  ground    1.08 /    1.08 (0.39%)
+   45 deg  10.0 m/s  CPU    19.40 N  MJX    19.40 N (0.00%)  moment    3.97 /    4.00 N m (1.19%)  ground   12.01 /   11.96 (0.39%)
+   45 deg  20.0 m/s  CPU    77.60 N  MJX    77.60 N (0.00%)  moment   15.90 /   15.98 N m (1.19%)  ground   48.03 /   47.85 (0.39%)
+   45 deg  35.0 m/s  CPU   237.62 N  MJX   237.62 N (0.00%)  moment   48.68 /   48.94 N m (1.19%)  ground  147.07 /  146.53 (0.39%)
+   90 deg   3.0 m/s  CPU     1.02 N  MJX     1.02 N (0.00%)  moment    0.11 /    0.12 N m (2.52%)  ground    0.68 /    0.68 (0.42%)
+   90 deg  10.0 m/s  CPU    11.28 N  MJX    11.28 N (0.00%)  moment    1.26 /    1.29 N m (2.52%)  ground    7.54 /    7.51 (0.42%)
+   90 deg  20.0 m/s  CPU    45.09 N  MJX    45.09 N (0.00%)  moment    5.03 /    5.16 N m (2.52%)  ground   30.16 /   30.03 (0.42%)
+   90 deg  35.0 m/s  CPU   138.08 N  MJX   138.08 N (0.00%)  moment   15.40 /   15.79 N m (2.52%)  ground   92.35 /   91.96 (0.42%)
+  135 deg   3.0 m/s  CPU     1.76 N  MJX     1.76 N (0.00%)  moment    0.36 /    0.36 N m (1.14%)  ground    1.08 /    1.08 (0.38%)
+  135 deg  10.0 m/s  CPU    19.49 N  MJX    19.49 N (0.00%)  moment    3.95 /    3.98 N m (1.14%)  ground   12.03 /   11.99 (0.38%)
+  135 deg  20.0 m/s  CPU    77.93 N  MJX    77.93 N (0.00%)  moment   15.81 /   15.90 N m (1.14%)  ground   48.13 /   47.96 (0.38%)
+  135 deg  35.0 m/s  CPU   238.65 N  MJX   238.65 N (0.00%)  moment   48.43 /   48.70 N m (1.14%)  ground  147.38 /  146.85 (0.38%)
+  180 deg   3.0 m/s  CPU     1.81 N  MJX     1.81 N (0.00%)  moment    0.20 /    0.21 N m (2.21%)  ground    1.21 /    1.20 (0.37%)
+  180 deg  10.0 m/s  CPU    20.11 N  MJX    20.11 N (0.00%)  moment    2.25 /    2.30 N m (2.21%)  ground   13.42 /   13.37 (0.37%)
+  180 deg  20.0 m/s  CPU    80.42 N  MJX    80.42 N (0.00%)  moment    8.99 /    9.18 N m (2.21%)  ground   53.65 /   53.46 (0.37%)
+  180 deg  35.0 m/s  CPU   246.28 N  MJX   246.28 N (0.00%)  moment   27.52 /   28.13 N m (2.21%)  ground  164.31 /  163.70 (0.37%)
+  -90 deg   3.0 m/s  CPU     1.02 N  MJX     1.02 N (0.00%)  moment    0.11 /    0.12 N m (2.51%)  ground    0.68 /    0.68 (0.42%)
+  -90 deg  10.0 m/s  CPU    11.27 N  MJX    11.27 N (0.00%)  moment    1.26 /    1.29 N m (2.51%)  ground    7.54 /    7.51 (0.42%)
+  -90 deg  20.0 m/s  CPU    45.08 N  MJX    45.08 N (0.00%)  moment    5.03 /    5.16 N m (2.51%)  ground   30.15 /   30.02 (0.42%)
+  -90 deg  35.0 m/s  CPU   138.04 N  MJX   138.04 N (0.00%)  moment   15.41 /   15.80 N m (2.51%)  ground   92.31 /   91.92 (0.42%)
