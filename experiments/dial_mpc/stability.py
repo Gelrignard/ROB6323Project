@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import mujoco
 import numpy as np
 
-from sim_env.gait import _convex_hull
+from experiments.experiment_3_margin.geometry import signed_margin
 from sim_env.g1_model import get_floor_bounds
 from .common import OUTPUT_ROOT, add_trial_arguments, output_dir, run_trial, trial_settings
 
@@ -22,36 +22,22 @@ STANDARD_GOAL_OFFSET_XY_M = (0.50, 0.)
 STANDARD_GOAL_RADIUS_M = 0.10
 
 
-def signed_margin(points, xcom):
-    """Distance in metres to the loaded support hull, positive inside and negative outside."""
-    # Coordinate rounding matches the shared PPO margin implementation.
-    unique = np.unique(np.round(points, 6), axis=0)
-    if len(unique) == 0:
-        return np.nan, 0
-    if len(unique) == 1:
-        return -float(np.linalg.norm(xcom - unique[0])), 1
-    hull = _convex_hull(unique) if len(unique) > 2 else unique
-    edges = np.roll(hull, -1, axis=0) - hull
-    offsets = xcom - hull
-    along = np.clip(np.sum(offsets * edges, axis=1) / np.sum(edges**2, axis=1), 0, 1)
-    distance = float(np.min(np.linalg.norm(offsets - along[:, None] * edges, axis=1)))
-    inside = len(hull) >= 3 and np.all(edges[:, 0] * offsets[:, 1] >= edges[:, 1] * offsets[:, 0])
-    return distance if inside else -distance, len(hull)
-
-
-def measure(model, data, root, floor, feet):
+def measure(model, data, root, floor, feet, *, include_contact_details=False):
     """Measure whole-robot CoM relative to foot–floor contacts carrying over 1 N."""
     points = []
+    loaded_feet = set()
     wrench = np.empty(6)
     for i, contact in enumerate(data.contact[:data.ncon]):
         if floor not in (contact.geom1, contact.geom2):
             continue
         other = contact.geom2 if contact.geom1 == floor else contact.geom1
-        if model.geom_bodyid[other] not in feet:
+        body = model.geom_bodyid[other]
+        if body not in feet:
             continue
         mujoco.mj_contactForce(model, data, i, wrench)
         if wrench[0] > 1.0:
             points.append(contact.pos[:2].copy())
+            loaded_feet.add(int(body))
     mujoco.mj_subtreeVel(model, data)
     com = data.subtree_com[root]
     velocity = data.subtree_linvel[root]
@@ -59,10 +45,14 @@ def measure(model, data, root, floor, feet):
     omega = np.sqrt(-model.opt.gravity[2] / com[2])
     xcom = com[:2] + velocity[:2] / omega
     margin, hull_size = signed_margin(np.asarray(points).reshape(-1, 2), xcom)
-    return {"com_x_m": com[0], "com_y_m": com[1], "com_z_m": com[2],
-            "com_vx_mps": velocity[0], "com_vy_mps": velocity[1],
-            "xcom_x_m": xcom[0], "xcom_y_m": xcom[1], "loaded_contacts": len(points),
-            "hull_vertices": hull_size, "signed_margin_m": margin}
+    result = {"com_x_m": com[0], "com_y_m": com[1], "com_z_m": com[2],
+              "com_vx_mps": velocity[0], "com_vy_mps": velocity[1],
+              "xcom_x_m": xcom[0], "xcom_y_m": xcom[1], "loaded_contacts": len(points),
+              "hull_vertices": hull_size, "signed_margin_m": margin}
+    if include_contact_details:
+        result["loaded_foot_ids"] = loaded_feet
+        result["loaded_contacts_xy_m"] = [point.tolist() for point in points]
+    return result
 
 
 def replay(label, folder, *, goal_offset_xy=STANDARD_GOAL_OFFSET_XY_M,
