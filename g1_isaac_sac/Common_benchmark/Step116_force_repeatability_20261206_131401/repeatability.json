@@ -1,0 +1,70 @@
+{
+  "fixed_prepared": {
+    "force_N": {
+      "repeats": 32,
+      "bitwise_equal_to_first": 1,
+      "max_abs_difference": 1.52587890625e-05,
+      "max_component_range": 2.574920654296875e-05,
+      "max_net_vector_difference": 1.792529470134146e-05,
+      "mean_net_vector": [
+        -1.4741957858218484,
+        102.62977573089302,
+        -1.2026236424171657
+      ]
+    },
+    "COM_moment_Nm": {
+      "repeats": 32,
+      "bitwise_equal_to_first": 1,
+      "max_abs_difference": 5.364418029785156e-07,
+      "max_component_range": 6.556510925292969e-07,
+      "max_net_vector_difference": 7.300986124632185e-07,
+      "mean_net_vector": [
+        -1.752744825957393,
+        -0.017149305385316893,
+        0.1905899993598723
+      ]
+    }
+  },
+  "fresh_prepare": {
+    "force_N": {
+      "repeats": 32,
+      "bitwise_equal_to_first": 1,
+      "max_abs_difference": 2.765655517578125e-05,
+      "max_component_range": 3.0517578125e-05,
+      "max_net_vector_difference": 3.3517869824793645e-05,
+      "mean_net_vector": [
+        -1.4741964405666295,
+        102.62977930903435,
+        -1.2026236055899062
+      ]
+    },
+    "COM_moment_Nm": {
+      "repeats": 32,
+      "bitwise_equal_to_first": 1,
+      "max_abs_difference": 8.344650268554688e-07,
+      "max_component_range": 8.344650268554688e-07,
+      "max_net_vector_difference": 1.2130552019191621e-06,
+      "mean_net_vector": [
+        -1.752744828526147,
+        -0.017149294745308907,
+        0.1905900106514764
+      ]
+    }
+  },
+  "aero_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "archive": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "fixture": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "wake_impl": "14bc0a4fb801aa5afae2d938216f50facc768b665cf3fbd01b62f4e9ce6da287",
+    "gpu_impl": "af31b33d0224f64bbe3ee924f32f5726a9b12603ab149f7de1813e369441f477",
+    "ray_impl": "8cc0f768f819877ca2e75b9e00b2762b16e51b8098b8a72979ff09ce805e29d2",
+    "reduced_impl": "79505e5dcc33cee4842f2149a600f9944a45c2317624a52104125d8b910ae568",
+    "paired_impl": "e29b299d769da5d2f200c2680e14aa3328803acda92cb416f0313b64fb49f762",
+    "wake_json": "c2672b91ffa6bce6a7d50e45ae2c2389b5582b05800fdb8de3c77a8dfb2004ef",
+    "adaptive_json": "d7adaf0b526858300a35cac34555ce8f2fb87ba590da38457f4e4c70b1d1d5ba"
+  },
+  "source_sha256": "cada575f10679711dc6715166ecd54008ee1b94e7170de209f02ea3bfc2ae75a",
+  "wind_mps": 30.0,
+  "repeats": 32,
+  "note": "Fixed initial state, native pressure budget; COM moments are per-body, not ground-referenced."
+}

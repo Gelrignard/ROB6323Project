@@ -1,0 +1,16 @@
+{
+  "method": "sac_dial_oracle_torso",
+  "wind_mps": 30.0,
+  "episode": "7",
+  "status": "failed",
+  "elapsed_s": 6.76,
+  "reason": "fall",
+  "forward_progress_m": 3.4587222536459765,
+  "foot_landings": [
+    41,
+    29
+  ],
+  "controller": "SAC + DIAL diagnostic oracle_torso",
+  "video_error": null,
+  "video_frames": 338
+}

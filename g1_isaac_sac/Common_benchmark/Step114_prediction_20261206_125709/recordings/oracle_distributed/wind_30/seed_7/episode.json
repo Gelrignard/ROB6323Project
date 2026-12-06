@@ -1,0 +1,16 @@
+{
+  "method": "sac_dial_oracle_distributed",
+  "wind_mps": 30.0,
+  "episode": "7",
+  "status": "failed",
+  "elapsed_s": 8.64,
+  "reason": "fall",
+  "forward_progress_m": 4.341850314012162,
+  "foot_landings": [
+    43,
+    38
+  ],
+  "controller": "SAC + DIAL diagnostic oracle_distributed",
+  "video_error": null,
+  "video_frames": 432
+}

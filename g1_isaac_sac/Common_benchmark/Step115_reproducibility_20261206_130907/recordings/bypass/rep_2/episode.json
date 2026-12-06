@@ -1,0 +1,16 @@
+{
+  "method": "sac_dial_bypass",
+  "wind_mps": 30.0,
+  "episode": "7",
+  "status": "failed",
+  "elapsed_s": 4.0,
+  "reason": "fall",
+  "forward_progress_m": 2.215278615765981,
+  "foot_landings": [
+    20,
+    17
+  ],
+  "controller": "SAC + feedback",
+  "video_error": null,
+  "video_frames": 0
+}
