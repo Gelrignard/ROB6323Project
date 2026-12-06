@@ -4,10 +4,6 @@ Independent Soft Actor-Critic (SAC) locomotion and wind-adaptation experiment in
 
 The reconstructed Playground G1 has 29 joints; the other 15 joints are position-held. Existing prepared MJCF/USD assets, joint manifest, ground-collision corrections, distributed aerodynamic model, PyTorch twin-Q SAC, video recording and GPU configuration are retained. This is a reconstruction, not proof of equivalence to the teammate's unpublished robot configuration.
 
-## Update the existing folder
-
-Extract the update archive **inside** `~/isaac/g1_wind_sac_14dof`, not alongside it. Existing `robot_assets/`, `runs/`, and `.venv` are not included or overwritten. Remove obsolete PPO/residual sources explicitly after updating (see the migration instructions accompanying the archive). Older PPO and residual SAC checkpoints cannot be loaded by this version. No need to regenerate a working robot asset.
-
 ## Train from scratch in calm air
 
 From `~/isaac/IsaacLab`:
