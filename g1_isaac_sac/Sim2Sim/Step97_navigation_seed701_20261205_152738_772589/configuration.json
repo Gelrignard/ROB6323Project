@@ -1,0 +1,162 @@
+{
+  "checkpoint_sha256": "42a6a885ad1c459939157a5ce076197ca9be46e6beaef9e198e7508ff47e42f5",
+  "actor_sha256": "be828c08bbc8ada73a59590637477fdd09350d306fb90b918584c0b1d4cf8995",
+  "xml_sha256": "9d437f146e00837413927aacee9452dcb5dd60932d36cf83882c4ba94fc98878",
+  "actor_parity_max_abs": 2.3208558559417725e-06,
+  "mujoco_version": "3.11.0",
+  "duration_limit_s": 39.0,
+  "seed": 701,
+  "noise": false,
+  "friction": 0.6,
+  "physics_dt": 0.002,
+  "control_dt": 0.02,
+  "controlled_joints": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint"
+  ],
+  "mass_kg": 33.341142000000005,
+  "start": [
+    0.0,
+    0.0
+  ],
+  "goal": [
+    12.0,
+    0.0
+  ],
+  "path": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      2.8100000000000005,
+      -1.0700000000000003
+    ],
+    [
+      7.010000000000002,
+      -1.5700000000000003
+    ],
+    [
+      9.190000000000001,
+      -1.5700000000000003
+    ],
+    [
+      12.0,
+      0.0
+    ]
+  ],
+  "planned_length_m": 12.635333491692817,
+  "obstacles": [
+    [
+      3.9000000000000004,
+      0.25,
+      0.32,
+      0.55
+    ],
+    [
+      8.100000000000001,
+      -0.25,
+      0.32,
+      0.55
+    ]
+  ],
+  "clearance_m": 0.65,
+  "goal_radius_m": 0.35,
+  "target_speed_mps": 0.65,
+  "min_target_wind_mps": 8.0,
+  "max_reference_wind_mps": 36.0,
+  "wind_targets": [
+    {
+      "time_s": 2.0,
+      "speed_mps": 33.83878193939349,
+      "heading_deg": 163.4384462734464
+    },
+    {
+      "time_s": 5.0,
+      "speed_mps": 11.782049756550267,
+      "heading_deg": 333.5951814550762
+    },
+    {
+      "time_s": 8.0,
+      "speed_mps": 10.244962404667573,
+      "heading_deg": 0.9472909387407537
+    },
+    {
+      "time_s": 11.0,
+      "speed_mps": 9.125629311641474,
+      "heading_deg": 189.65804325860356
+    },
+    {
+      "time_s": 14.0,
+      "speed_mps": 32.05349687587045,
+      "heading_deg": 335.1433648041292
+    },
+    {
+      "time_s": 17.0,
+      "speed_mps": 12.496114010943595,
+      "heading_deg": 3.2794555365674443
+    },
+    {
+      "time_s": 20.0,
+      "speed_mps": 12.768442625317967,
+      "heading_deg": 336.502832677356
+    },
+    {
+      "time_s": 23.0,
+      "speed_mps": 28.033045040032583,
+      "heading_deg": 224.99309920265424
+    },
+    {
+      "time_s": 26.0,
+      "speed_mps": 13.854329341875108,
+      "heading_deg": 207.04153554280964
+    },
+    {
+      "time_s": 29.0,
+      "speed_mps": 8.984336363014867,
+      "heading_deg": 11.227194341458054
+    },
+    {
+      "time_s": 32.0,
+      "speed_mps": 24.061661237415898,
+      "heading_deg": 27.26630561674696
+    },
+    {
+      "time_s": 35.0,
+      "speed_mps": 33.23120172774742,
+      "heading_deg": 123.08988806417112
+    },
+    {
+      "time_s": 38.0,
+      "speed_mps": 25.684438608849682,
+      "heading_deg": 122.94019945356413
+    }
+  ],
+  "wind_period_s": 3.0,
+  "aerodynamics": "original Step79 mesh wake, 500 Hz, 30 robot bodies only",
+  "aero_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "archive": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "fixture": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "wake_impl": "14bc0a4fb801aa5afae2d938216f50facc768b665cf3fbd01b62f4e9ce6da287",
+    "gpu_impl": "af31b33d0224f64bbe3ee924f32f5726a9b12603ab149f7de1813e369441f477",
+    "ray_impl": "8cc0f768f819877ca2e75b9e00b2762b16e51b8098b8a72979ff09ce805e29d2",
+    "reduced_impl": "79505e5dcc33cee4842f2149a600f9944a45c2317624a52104125d8b910ae568",
+    "paired_impl": "e29b299d769da5d2f200c2680e14aa3328803acda92cb416f0313b64fb49f762",
+    "wake_json": "c2672b91ffa6bce6a7d50e45ae2c2389b5582b05800fdb8de3c77a8dfb2004ef",
+    "adaptive_json": "d7adaf0b526858300a35cac34555ce8f2fb87ba590da38457f4e4c70b1d1d5ba"
+  },
+  "note": "Known static map, not sensor-based navigation; obstacle flow wakes not modeled; turning commands are exploratory; pelvis-height fall threshold 0.45m; no auto reset."
+}
