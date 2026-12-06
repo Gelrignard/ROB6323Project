@@ -1,0 +1,5 @@
+case,mode,success,arrival_time_s,fall_time_s,minimum_goal_distance_m,final_goal_distance_m,peak_reference_wind_mps,runtime_error
+heading_brake_calm,heading_brake,True,15.680000000001906,,0.34929246516591717,0.34929246516591717,0.0,
+heading_brake_random_wind,heading_brake,True,15.600000000001879,,0.348285910411215,0.348285910411215,25.000000000000004,
+heading_calm,heading,True,15.220000000001752,,0.347450222754374,0.347450222754374,0.0,
+heading_random_wind,heading,True,15.120000000001719,,0.34404324755235505,0.34404324755235505,25.000000000000004,

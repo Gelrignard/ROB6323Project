@@ -1,0 +1,18 @@
+{
+  "goal_reached": true,
+  "arrival_time_s": 15.600000000001879,
+  "fall_time_s": null,
+  "first_obstacle_contact_s": null,
+  "obstacle_contact_control_steps": 0,
+  "success": true,
+  "simulated_seconds": 15.600000000001879,
+  "final_goal_distance_m": 0.348285910411215,
+  "travel_distance_m": 8.033001489723631,
+  "peak_reference_wind_mps": 25.000000000000004,
+  "video_frames": 0,
+  "runtime_error": null,
+  "video_error": null,
+  "minimum_goal_distance_m": 0.348285910411215,
+  "minimum_pelvis_height_m": 0.6939664646198564,
+  "maximum_body_tilt_deg": 18.182118692902634
+}
