@@ -1,0 +1,5 @@
+case,first_entry_s,success,fall_time_s,post_entry_complete,post_entry_max_goal_distance_m,post_entry_outside_steps,final_planar_speed_mps,terminal_hold_s,hold_pass,runtime_error
+calm_seed701,15.680000000001906,False,,True,0.34499851685831784,0,0.18639725382619832,0.0,False,
+wind_seed701,15.600000000001879,False,,True,1.1994272393488723,181,0.3578378332221758,0.0,False,
+wind_seed702,15.320000000001786,False,,True,0.9838429858535647,171,0.0968078582894645,0.0,False,
+wind_seed705,16.60000000000168,False,,True,0.4109796334052918,51,0.24781021802808212,0.0,False,
