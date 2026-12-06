@@ -1,0 +1,1077 @@
+{
+  "joint_names": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint"
+  ],
+  "body_names": [
+    "pelvis",
+    "left_hip_pitch_link",
+    "left_hip_roll_link",
+    "left_hip_yaw_link",
+    "left_knee_link",
+    "left_ankle_pitch_link",
+    "left_ankle_roll_link",
+    "right_hip_pitch_link",
+    "right_hip_roll_link",
+    "right_hip_yaw_link",
+    "right_knee_link",
+    "right_ankle_pitch_link",
+    "right_ankle_roll_link",
+    "waist_yaw_link",
+    "waist_roll_link",
+    "torso_link",
+    "left_shoulder_pitch_link",
+    "left_shoulder_roll_link",
+    "left_shoulder_yaw_link",
+    "left_elbow_link",
+    "left_wrist_roll_link",
+    "left_wrist_pitch_link",
+    "left_wrist_yaw_link",
+    "right_shoulder_pitch_link",
+    "right_shoulder_roll_link",
+    "right_shoulder_yaw_link",
+    "right_elbow_link",
+    "right_wrist_roll_link",
+    "right_wrist_pitch_link",
+    "right_wrist_yaw_link"
+  ],
+  "action_joint_names": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint"
+  ],
+  "action_scale": 0.5,
+  "default_joint_pos": {
+    "left_hip_pitch_joint": -0.312,
+    "left_hip_roll_joint": 0,
+    "left_hip_yaw_joint": 0,
+    "left_knee_joint": 0.669,
+    "left_ankle_pitch_joint": -0.363,
+    "left_ankle_roll_joint": 0,
+    "right_hip_pitch_joint": -0.312,
+    "right_hip_roll_joint": 0,
+    "right_hip_yaw_joint": 0,
+    "right_knee_joint": 0.669,
+    "right_ankle_pitch_joint": -0.363,
+    "right_ankle_roll_joint": 0,
+    "waist_yaw_joint": 0,
+    "waist_roll_joint": 0,
+    "waist_pitch_joint": 0.073,
+    "left_shoulder_pitch_joint": 0.2,
+    "left_shoulder_roll_joint": 0.2,
+    "left_shoulder_yaw_joint": 0,
+    "left_elbow_joint": 1.28,
+    "left_wrist_roll_joint": 0,
+    "left_wrist_pitch_joint": 0,
+    "left_wrist_yaw_joint": 0,
+    "right_shoulder_pitch_joint": 0.2,
+    "right_shoulder_roll_joint": -0.2,
+    "right_shoulder_yaw_joint": 0,
+    "right_elbow_joint": 1.28,
+    "right_wrist_roll_joint": 0,
+    "right_wrist_pitch_joint": 0,
+    "right_wrist_yaw_joint": 0
+  },
+  "default_joint_vel": {
+    ".*": 0.0
+  },
+  "init_state": {
+    "pos": [
+      0.0,
+      0.0,
+      0.755
+    ],
+    "rot": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "lin_vel": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ang_vel": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "joint_pos": {
+      "left_hip_pitch_joint": -0.312,
+      "left_hip_roll_joint": 0,
+      "left_hip_yaw_joint": 0,
+      "left_knee_joint": 0.669,
+      "left_ankle_pitch_joint": -0.363,
+      "left_ankle_roll_joint": 0,
+      "right_hip_pitch_joint": -0.312,
+      "right_hip_roll_joint": 0,
+      "right_hip_yaw_joint": 0,
+      "right_knee_joint": 0.669,
+      "right_ankle_pitch_joint": -0.363,
+      "right_ankle_roll_joint": 0,
+      "waist_yaw_joint": 0,
+      "waist_roll_joint": 0,
+      "waist_pitch_joint": 0.073,
+      "left_shoulder_pitch_joint": 0.2,
+      "left_shoulder_roll_joint": 0.2,
+      "left_shoulder_yaw_joint": 0,
+      "left_elbow_joint": 1.28,
+      "left_wrist_roll_joint": 0,
+      "left_wrist_pitch_joint": 0,
+      "left_wrist_yaw_joint": 0,
+      "right_shoulder_pitch_joint": 0.2,
+      "right_shoulder_roll_joint": -0.2,
+      "right_shoulder_yaw_joint": 0,
+      "right_elbow_joint": 1.28,
+      "right_wrist_roll_joint": 0,
+      "right_wrist_pitch_joint": 0,
+      "right_wrist_yaw_joint": 0
+    },
+    "joint_vel": {
+      ".*": 0.0
+    }
+  },
+  "actuators": {
+    "left_hip_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_hip_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 88.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.01017752004,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_hip_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_hip_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 139.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.025101925,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_hip_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_hip_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 88.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.01017752004,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_knee_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_knee_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 139.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.025101925,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_ankle_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_ankle_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 20.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 1.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_ankle_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_ankle_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_hip_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_hip_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 88.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.01017752004,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_hip_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_hip_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 139.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.025101925,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_hip_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_hip_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 88.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.01017752004,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_knee_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_knee_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 139.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.025101925,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_ankle_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_ankle_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 20.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 1.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_ankle_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_ankle_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "waist_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "waist_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 88.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.01017752004,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "waist_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "waist_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "waist_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "waist_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 50.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.00721945,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_shoulder_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_shoulder_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_shoulder_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_shoulder_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_shoulder_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_shoulder_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_elbow_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_elbow_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_wrist_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_wrist_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_wrist_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_wrist_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 5.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00425,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "left_wrist_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "left_wrist_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 5.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00425,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_shoulder_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_shoulder_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_shoulder_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_shoulder_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_shoulder_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_shoulder_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_elbow_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_elbow_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 75.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 2.0,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_wrist_roll_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_wrist_roll_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 25.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.003609725,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_wrist_pitch_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_wrist_pitch_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 5.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00425,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    },
+    "right_wrist_yaw_joint": {
+      "class_type": "isaaclab.actuators.actuator_pd:ImplicitActuator",
+      "joint_names_expr": [
+        "right_wrist_yaw_joint"
+      ],
+      "actuator_effort_limit": null,
+      "actuator_velocity_limit": null,
+      "joint_effort_limit": 5.0,
+      "joint_velocity_limit": null,
+      "effort_limit_sim": null,
+      "velocity_limit_sim": null,
+      "stiffness": 2.0,
+      "damping": -0.0,
+      "armature": 0.00425,
+      "friction": 0.1,
+      "dynamic_friction": null,
+      "viscous_friction": 0.2,
+      "effort_limit": null,
+      "velocity_limit": null
+    }
+  },
+  "observation_terms": {
+    "concatenate_terms": true,
+    "concatenate_dim": -1,
+    "enable_corruption": true,
+    "history_length": null,
+    "flatten_history_dim": true,
+    "base_lin_vel": {
+      "func": "isaaclab.envs.mdp.observations:base_lin_vel",
+      "params": {},
+      "modifiers": null,
+      "noise": {
+        "func": "isaaclab.utils.noise.noise_model:uniform_noise",
+        "operation": "add",
+        "n_min": -0.1,
+        "n_max": 0.1
+      },
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "base_ang_vel": {
+      "func": "isaaclab.envs.mdp.observations:base_ang_vel",
+      "params": {},
+      "modifiers": null,
+      "noise": {
+        "func": "isaaclab.utils.noise.noise_model:uniform_noise",
+        "operation": "add",
+        "n_min": -0.2,
+        "n_max": 0.2
+      },
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "projected_gravity": {
+      "func": "isaaclab.envs.mdp.observations:projected_gravity",
+      "params": {},
+      "modifiers": null,
+      "noise": {
+        "func": "isaaclab.utils.noise.noise_model:uniform_noise",
+        "operation": "add",
+        "n_min": -0.05,
+        "n_max": 0.05
+      },
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "velocity_commands": {
+      "func": "isaaclab.envs.mdp.observations:generated_commands",
+      "params": {
+        "command_name": "base_velocity"
+      },
+      "modifiers": null,
+      "noise": null,
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "joint_pos": {
+      "func": "isaaclab.envs.mdp.observations:joint_pos_rel",
+      "params": {},
+      "modifiers": null,
+      "noise": {
+        "func": "isaaclab.utils.noise.noise_model:uniform_noise",
+        "operation": "add",
+        "n_min": -0.01,
+        "n_max": 0.01
+      },
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "joint_vel": {
+      "func": "isaaclab.envs.mdp.observations:joint_vel_rel",
+      "params": {},
+      "modifiers": null,
+      "noise": {
+        "func": "isaaclab.utils.noise.noise_model:uniform_noise",
+        "operation": "add",
+        "n_min": -1.5,
+        "n_max": 1.5
+      },
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "actions": {
+      "func": "isaaclab.envs.mdp.observations:last_action",
+      "params": {},
+      "modifiers": null,
+      "noise": null,
+      "clip": null,
+      "scale": null,
+      "history_length": 0,
+      "flatten_history_dim": true
+    },
+    "height_scan": null
+  },
+  "dt": 0.002,
+  "decimation": 10,
+  "mass_kg": 33.34114456176758,
+  "commands": {
+    "class_type": "isaaclab.envs.mdp.commands.velocity_command:UniformVelocityCommand",
+    "resampling_time_range": [
+      3600.0,
+      3600.0
+    ],
+    "debug_vis": true,
+    "cmd_kind": null,
+    "element_names": null,
+    "asset_name": "robot",
+    "heading_command": true,
+    "heading_control_stiffness": 1.5,
+    "rel_standing_envs": 0.0,
+    "rel_heading_envs": 1.0,
+    "ranges": {
+      "lin_vel_x": [
+        0.5,
+        0.5
+      ],
+      "lin_vel_y": [
+        0.0,
+        0.0
+      ],
+      "ang_vel_z": [
+        -0.8,
+        0.8
+      ],
+      "heading": [
+        0.0,
+        0.0
+      ]
+    },
+    "vel_xy_success_threshold": 0.5,
+    "vel_yaw_success_threshold": 0.8,
+    "marker_pos_offset": [
+      0.0,
+      0.0,
+      0.75
+    ]
+  },
+  "events": {
+    "physics_material": {
+      "func": "isaaclab.envs.mdp.events:randomize_rigid_body_material",
+      "params": {
+        "asset_cfg": {
+          "name": "robot",
+          "joint_names": null,
+          "joint_ids": "slice(None, None, None)",
+          "fixed_tendon_names": null,
+          "fixed_tendon_ids": "slice(None, None, None)",
+          "body_names": ".*",
+          "body_ids": "slice(None, None, None)",
+          "object_collection_names": null,
+          "object_collection_ids": "slice(None, None, None)",
+          "preserve_order": false
+        },
+        "static_friction_range": [
+          0.8,
+          0.8
+        ],
+        "dynamic_friction_range": [
+          0.6,
+          0.6
+        ],
+        "restitution_range": [
+          0.0,
+          0.0
+        ],
+        "num_buckets": 64
+      },
+      "mode": "startup",
+      "interval_range_s": null,
+      "is_global_time": false,
+      "resample_interval_on_reset": true,
+      "min_step_count_between_reset": 0
+    },
+    "add_base_mass": null,
+    "base_com": null,
+    "base_external_force_torque": null,
+    "reset_base": {
+      "func": "isaaclab.envs.mdp.events:reset_root_state_uniform",
+      "params": {
+        "pose_range": {
+          "x": [
+            -0.5,
+            0.5
+          ],
+          "y": [
+            -0.5,
+            0.5
+          ],
+          "yaw": [
+            0.0,
+            0.0
+          ]
+        },
+        "velocity_range": {
+          "x": [
+            -0.5,
+            0.5
+          ],
+          "y": [
+            -0.5,
+            0.5
+          ],
+          "z": [
+            -0.5,
+            0.5
+          ],
+          "roll": [
+            -0.5,
+            0.5
+          ],
+          "pitch": [
+            -0.5,
+            0.5
+          ],
+          "yaw": [
+            -0.5,
+            0.5
+          ]
+        }
+      },
+      "mode": "reset",
+      "interval_range_s": null,
+      "is_global_time": false,
+      "resample_interval_on_reset": true,
+      "min_step_count_between_reset": 0
+    },
+    "reset_robot_joints": {
+      "func": "isaaclab.envs.mdp.events:reset_joints_by_scale",
+      "params": {
+        "position_range": [
+          1.0,
+          1.0
+        ],
+        "velocity_range": [
+          0.0,
+          0.0
+        ]
+      },
+      "mode": "reset",
+      "interval_range_s": null,
+      "is_global_time": false,
+      "resample_interval_on_reset": true,
+      "min_step_count_between_reset": 0
+    },
+    "push_robot": null
+  },
+  "terminations": {
+    "time_out": {
+      "func": "isaaclab.envs.mdp.terminations:time_out",
+      "params": {},
+      "time_out": true
+    },
+    "base_contact": {
+      "func": "isaaclab.envs.mdp.terminations:illegal_contact",
+      "params": {
+        "sensor_cfg": {
+          "name": "contact_forces",
+          "joint_names": null,
+          "joint_ids": "slice(None, None, None)",
+          "fixed_tendon_names": null,
+          "fixed_tendon_ids": "slice(None, None, None)",
+          "body_names": "torso_link",
+          "body_ids": "slice(None, None, None)",
+          "object_collection_names": null,
+          "object_collection_ids": "slice(None, None, None)",
+          "preserve_order": false
+        },
+        "threshold": 1.0
+      },
+      "time_out": false
+    },
+    "pelvis_below_minimum": {
+      "func": "isaaclab.envs.mdp.terminations:root_height_below_minimum",
+      "params": {
+        "minimum_height": 0.45
+      },
+      "time_out": false
+    }
+  },
+  "physics_material": {
+    "func": "isaaclab.sim.spawners.materials.physics_materials:spawn_rigid_body_material",
+    "static_friction": 1.0,
+    "dynamic_friction": 1.0,
+    "restitution": 0.0,
+    "density": null,
+    "compliant_contact_stiffness": null,
+    "compliant_contact_damping": null,
+    "compliant_contact_acceleration_spring": null,
+    "friction_combine_mode": "multiply",
+    "restitution_combine_mode": "multiply",
+    "damping_combine_mode": null,
+    "_usd_applied_schema": "PhysxMaterialAPI",
+    "_usd_field_exceptions": {},
+    "_usd_namespace": "physxMaterial"
+  },
+  "soft_joint_pos_limit_factor": 0.9,
+  "observation_dim": 84,
+  "history_len": 4,
+  "actor_input": 336,
+  "actor_output": 14,
+  "mission_vx": 0.5,
+  "feedback": {
+    "mode": "cascade",
+    "heading_gain": 1.5,
+    "pi_kp": 0.75,
+    "pi_ki": 0.375,
+    "tau": 0.4,
+    "max_correction": 0.35,
+    "slew_rate": 0.3,
+    "settle_s": 0.5
+  }
+}
