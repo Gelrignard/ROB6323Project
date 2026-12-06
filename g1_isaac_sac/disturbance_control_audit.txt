@@ -1,0 +1,1213 @@
+
+========== env.py ==========
+"""Distributed aerodynamic wind applied each physics update; stock G1 observation/action unchanged.
+
+3.0-specific step override: mirrors ManagerBasedRLEnv.step from release/3.0.0,
+with only one new line in the physics loop. Review against upstream when upgrading.
+"""
+import math
+import torch
+from isaaclab.envs import ManagerBasedRLEnv
+from .audit import prescribed_uniform_wind
+from .robot_contract import ACTIVE, HELD, validate_joints
+from .wind_math import wind_drag
+from .aerodynamics import box_pressure_wrenches, proxy_box_dimensions, tornado_field_world, power_law_wind_profile
+
+
+class G1WindSACEnv(ManagerBasedRLEnv):
+    def __init__(self, cfg, render_mode=None, **kwargs):
+        n = cfg.scene.num_envs
+        self.wind_world = torch.zeros((n, 3), device=cfg.sim.device)
+        self._wind_from = torch.zeros_like(self.wind_world)
+        self._wind_to = torch.zeros_like(self.wind_world)
+        self._ramp_fraction = torch.ones((n, 1), device=cfg.sim.device)
+        self._wind_age = torch.zeros((n,), device=cfg.sim.device)
+        self._wind_speed = torch.zeros(n, device=cfg.sim.device)
+        self._wind_phase = torch.rand(n, device=cfg.sim.device) * (2 * math.pi)
+        self._wind_time = 0.0
+        self._gust_world = torch.zeros((n, 3), device=cfg.sim.device)
+        super().__init__(cfg, render_mode=render_mode, **kwargs)
+        self._robot = self.scene["robot"]
+        validate_joints(self._robot.joint_names)
+        if self.action_manager.total_action_dim != len(ACTIVE):
+            raise RuntimeError('Expected exactly 14 policy actions')
+        action_term = self.action_manager.get_term('joint_pos')
+        if list(action_term._joint_names) != list(ACTIVE):
+            raise RuntimeError(f'Wrong action order: {action_term._joint_names}')
+        self._held_ids = torch.tensor([self._robot.joint_names.index(name) for name in HELD], device=self.device, dtype=torch.long)
+        self._held_targets = self._robot.data.default_joint_pos.torch[:, self._held_ids].clone()
+        if "torso_link" not in self._robot.body_names:
+            raise RuntimeError("Expected torso_link in reconstructed Playground asset")
+        self._torso_idx = self._robot.body_names.index("torso_link")
+        if self.cfg.wind_model not in ('torso', 'panels'):
+            raise ValueError('wind_model must be torso or panels')
+        if self.cfg.wind_field not in ('uniform','gust','stochastic_gust','vortex'):
+            raise ValueError('wind_field must be uniform, gust, stochastic_gust or vortex')
+        self._box_dimensions = proxy_box_dimensions(self._robot.body_names, device=self.device)
+        self._forces = torch.zeros((n, self._robot.num_bodies, 3), device=self.device)
+        self._torques = torch.zeros_like(self._forces)
+        self._resample(torch.arange(n, device=self.device), immediate=True)
+
+    def enable_prescribed_wind(self, speed_mps, heading_deg=0.0,
+                               gust_fraction=0.0, gust_period_s=8.0):
+        """Replay the same absolute-time wind sequence independently of resets.
+
+        Use uniform field and optional vertical shear in paired evaluation.
+        """
+        self._prescribed_wind=dict(speed_mps=float(speed_mps),
+            heading_deg=float(heading_deg), gust_fraction=float(gust_fraction),
+            gust_period_s=float(gust_period_s))
+        self._gust_world.zero_()
+        self.wind_world[:] = prescribed_uniform_wind(
+            self._wind_time, self.num_envs, device=self.device, **self._prescribed_wind)
+        self._wind_speed[:] = float(speed_mps)
+
+    def _resample(self, ids, immediate=False):
+        if getattr(self, '_prescribed_wind', None) is not None:
+            return
+        if ids.numel() == 0:
+            return
+        speed = torch.empty(ids.numel(), device=self.device).uniform_(self.cfg.wind_min_mps, self.cfg.wind_max_mps)
+        speed *= (torch.rand(ids.numel(), device=self.device) >= self.cfg.wind_calm_probability)
+        self._wind_speed[ids] = speed
+        heading = (torch.rand(ids.numel(), device=self.device) * (2.0 * math.pi)
+                   if self.cfg.wind_fixed_heading_deg < 0
+                   else torch.full_like(speed, math.radians(self.cfg.wind_fixed_heading_deg)))
+        new = torch.stack((speed * torch.cos(heading), speed * torch.sin(heading), torch.zeros_like(speed)), -1)
+        self._wind_from[ids] = new if immediate else self.wind_world[ids]
+        self._wind_to[ids] = new
+        self._ramp_fraction[ids] = 1.0 if immediate else 0.0
+        self._wind_age[ids] = 0.0
+        self._gust_world[ids] = 0.0
+        if immediate:
+            self.wind_world[ids] = new
+
+    def _advance_wind(self):
+        if getattr(self, '_prescribed_wind', None) is not None:
+            self.wind_world[:] = prescribed_uniform_wind(
+                self._wind_time + self.step_dt, self.num_envs,
+                device=self.device, **self._prescribed_wind)
+            return
+        dt = self.step_dt
+        self._wind_age += dt
+        to_change = (self._wind_age >= self.cfg.wind_resample_s).nonzero(as_tuple=True)[0]
+        self._resample(to_change, immediate=False)
+        self._ramp_fraction.add_(dt / max(self.cfg.wind_ramp_s, 1.0e-6)).clamp_(max=1.0)
+        f = self._ramp_fraction
+        self.wind_world[:] = (1.0 - f) * self._wind_from + f * self._wind_to
+        if self.cfg.wind_field == 'stochastic_gust':
+            # Discrete-time exact OU update: stationary variance sigma^2 and
+            # exponential correlation e^(-dt/tau); synthetic, not a measured storm.
+            tau = max(1.0e-3, self.cfg.wind_gust_tau_s)
+            decay = math.exp(-dt/tau)
+            variation = math.sqrt(1.0-decay*decay)
+            local_mean_speed = torch.linalg.vector_norm(self.wind_world[:, :2], dim=-1, keepdim=True)
+            sigma = self.cfg.wind_gust_sigma_fraction * local_mean_speed
+            noise = torch.randn_like(self._gust_world[:, :2])
+            self._gust_world[:, :2] = decay * self._gust_world[:, :2] + variation * sigma * noise
+
+    def _body_wind(self, body_pos_w):
+        """World-frame wind at each link, with optional open-terrain power-law shear.
+
+        Classification targets refer to 10 m height; this approximate wind
+        profile lowers the effective wind at G1's body height. It is not CFD.
+        """
+        if self.cfg.wind_field == 'vortex':
+            local = body_pos_w - self.scene.env_origins[:, None, :]
+            result = tornado_field_world(local, self._wind_speed[:, None, None],
+                                         core_radius=self.cfg.wind_vortex_core_radius_m,
+                                         inflow_fraction=self.cfg.wind_vortex_inflow_fraction)
+        else:
+            result = self.wind_world[:, None, :].expand_as(body_pos_w)
+            if self.cfg.wind_field == 'stochastic_gust':
+                result = result + self._gust_world[:, None, :]
+            elif self.cfg.wind_field == 'gust':
+                phase = (2 * math.pi * self._wind_time / max(self.cfg.wind_gust_period_s, 0.01)
+                         + self._wind_phase)
+                gust = self.cfg.wind_gust_amplitude_mps * torch.sin(phase)
+                delta = torch.stack((gust, torch.zeros_like(gust), torch.zeros_like(gust)), -1)
+                result = result + delta[:, None, :]
+        if self.cfg.wind_shear_exponent > 0:
+            height = body_pos_w[..., 2] - self.scene.env_origins[:, None, 2]
+            result = power_law_wind_profile(result, height,
+                                            ref_height_m=self.cfg.wind_reference_height_m,
+                                            exponent=self.cfg.wind_shear_exponent,
+                                            min_height_m=self.cfg.wind_shear_min_height_m)
+        return result
+
+    def _apply_wind(self):
+        if not self.cfg.wind_enable:
+            return
+        self._forces.zero_()
+        self._torques.zero_()
+        if self.cfg.wind_model == 'panels':
+            # Isaac Lab 3.0 quaternion tensors are xyzw. Surface boxes are
+            # proxies with estimated dimensions, NOT exact triangle meshes.
+            body_pos = self._robot.data.body_com_pos_w.torch
+            wind = self._body_wind(body_pos)
+            forces, torques = box_pressure_wrenches(
+                wind, body_pos, self._robot.data.body_link_quat_w.torch,
+                self._robot.data.body_com_lin_vel_w.torch,
+                self._robot.data.body_com_ang_vel_w.torch,
+                self._box_dimensions, rho=self.cfg.wind_rho,
+                cp=self.cfg.wind_pressure_coefficient)
+            self._forces[:] = forces
+            self._torques[:] = torques
+        else:
+            v = self._robot.data.body_com_lin_vel_w.torch[:, self._torso_idx, :]
+            wind = self._body_wind(self._robot.data.body_com_pos_w.torch)[:, self._torso_idx, :]
+            self._forces[:, self._torso_idx, :] = wind_drag(wind, v, self.cfg.wind_rho,
+                                                            self.cfg.wind_cd_area)
+        # 0 disables capping. Positive cap is a diagnostic guard, not aerodynamics.
+        if self.cfg.wind_max_force_n > 0:
+            norms = torch.linalg.vector_norm(self._forces, dim=-1, keepdim=True).clamp_min(1e-7)
+            scale = (self.cfg.wind_max_force_n / norms).clamp(max=1)
+            self._forces.mul_(scale)
+            self._torques.mul_(scale)
+        # SET rather than ADD: wrench buffers persist, and ADD would accumulate wind every step.
+        self._robot.instantaneous_wrench_composer.set_forces_and_torques_index(
+            forces=self._forces.contiguous(), torques=self._torques.contiguous(), is_global=True
+        )
+
+    def _reset_idx(self, env_ids):
+        super()._reset_idx(env_ids)
+        # G1_PATH_V1: refresh the path origin on the next command update.
+        path = getattr(self, '_path_controller', None)
+        if path is not None: path.mark_reset(env_ids)
+        if isinstance(env_ids, slice):
+            env_ids = torch.arange(self.num_envs, device=self.device)[env_ids]
+        if len(env_ids):
+            self._resample(env_ids, immediate=True)
+
+    def step(self, action):
+        self.action_manager.process_action(action.to(self.device))
+        self.recorder_manager.record_pre_step()
+        is_rendering = self.sim.is_rendering
+        steps_per_call = self.cfg.decimation if self._physics_handles_decimation else 1
+        for _ in range(self.cfg.decimation // steps_per_call):
+            self._sim_step_counter += steps_per_call
+            self.action_manager.apply_action()
+            self._robot.set_joint_position_target_index(target=self._held_targets, joint_ids=self._held_ids)
+            self._apply_wind()
+            self.scene.write_data_to_sim()
+            self.sim.step(render=False)
+            self.recorder_manager.record_post_physics_decimation_step()
+            if self._sim_step_counter % self.cfg.sim.render_interval == 0 and is_rendering:
+                self.sim.render(skip_app_pumping=not self.render_enabled)
+            self.scene.update(dt=self.physics_dt * steps_per_call)
+        self.episode_length_buf += 1
+        self.common_step_counter += 1
+        self.reset_buf = self.termination_manager.compute()
+        self.reset_terminated = self.termination_manager.terminated
+        self.reset_time_outs = self.termination_manager.time_outs
+        self.reward_buf = self.reward_manager.compute(dt=self.step_dt)
+        if len(self.recorder_manager.active_terms) > 0:
+            self.obs_buf = self.observation_manager.compute()
+            self.recorder_manager.record_post_step()
+        # Optional pre-reset telemetry for frozen-policy evaluations.  It is
+        # captured AFTER physics/reward/termination, but BEFORE _reset_idx()
+        # overwrites fallen robots' state.  Normal SAC training is unaffected.
+        if getattr(self, "capture_eval_telemetry", False):
+            with torch.no_grad():
+                body_pos = self._robot.data.body_com_pos_w.torch
+                torso_wind = self._body_wind(body_pos)[:, self._torso_idx, :]
+                # Isaac Lab 3.0 data fields can expose Torch via `.torch`;
+                # allow plain torch.Tensors as well for compatibility.
+                def tensor(x):
+                    return x.torch if hasattr(x, "torch") else x
+                g_b = tensor(self._robot.data.projected_gravity_b)
+                lean_deg = torch.rad2deg(torch.acos((-g_b[:, 2]).clamp(-1.0, 1.0)))
+                from .leg_collision import leg_separations
+                feet_sep, knee_sep = leg_separations(self)
+                # G1_DIRECTION_V1: sample heading before automatic resets.
+                from .locomotion import root_yaw_rad
+                self.extras["wind_eval_telemetry"] = {
+                    "root_yaw_rad": root_yaw_rad(self._robot).detach().clone(),
+                    "foot_separation_m": feet_sep.detach().clone(),
+                    "knee_separation_m": knee_sep.detach().clone(),
+                    "root_pos_local_m": (tensor(self._robot.data.root_pos_w) - tensor(self.scene.env_origins)).detach().clone(),
+                    "root_lin_vel_b_mps": tensor(self._robot.data.root_lin_vel_b).detach().clone(),
+                    "root_ang_vel_b_rps": tensor(self._robot.data.root_ang_vel_b).detach().clone(),
+                    "lean_deg": lean_deg.detach().clone(),
+                    "wind_reference_world_mps": self.wind_world.detach().clone(),
+                    "wind_target_mps": self._wind_speed.detach().clone(),
+                    "wind_torso_world_mps": torso_wind.detach().clone(),
+                    "wind_net_force_world_n": self._forces.sum(dim=1).detach().clone(),
+                    "wind_sum_link_force_magnitudes_n": torch.linalg.vector_norm(self._forces, dim=-1).sum(dim=1).detach().clone(),
+                }
+        reset_env_ids = self.reset_buf.nonzero(as_tuple=False).squeeze(-1).int()
+        if len(reset_env_ids) > 0:
+            if self.cfg.compute_final_obs:
+                self.extras["final_obs"] = self.observation_manager.compute()
+            self.recorder_manager.record_pre_reset(reset_env_ids)
+            self._reset_idx(reset_env_ids)
+            if self.render_enabled and is_rendering and self.has_rtx_sensors and self.cfg.num_rerenders_on_reset > 0:
+                for _ in range(self.cfg.num_rerenders_on_reset):
+                    self.sim.render()
+            self.recorder_manager.record_post_reset(reset_env_ids)
+        if self.sim.consume_reset_request():
+            not_yet_reset = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
+            not_yet_reset[reset_env_ids.long()] = False
+            manual = not_yet_reset.nonzero(as_tuple=False).squeeze(-1).int()
+            if len(manual) > 0:
+                self.reset_terminated[manual.long()] = True
+                self.recorder_manager.record_pre_reset(manual)
+                self._reset_idx(manual)
+                self.recorder_manager.record_post_reset(manual)
+        self.command_manager.compute(dt=self.step_dt)
+        path = getattr(self, '_path_controller', None)
+        if path is not None: path.update()
+        if "interval" in self.event_manager.active_terms:
+            self.event_manager.apply(mode="interval", dt=self.step_dt)
+        for recorder in self.video_recorders:
+            recorder.step()
+        self._advance_wind()
+        self._wind_time += self.step_dt
+        self.obs_buf = self.observation_manager.compute(update_history=True)
+        return self.obs_buf, self.reward_buf, self.reset_terminated, self.reset_time_outs, self.extras
+
+========== locomotion.py ==========
+"""Shared direct-SAC task settings and episode-level locomotion checks."""
+import torch
+
+FORMAT = 'g1_wind_pure_sac_14_v1'
+
+def fixed_forward_command(cfg, speed):
+    cmd = cfg.commands.base_velocity
+    cmd.ranges.lin_vel_x = (speed, speed)
+    cmd.ranges.lin_vel_y = (0., 0.)
+    cmd.ranges.ang_vel_z = (0., 0.)
+    cmd.resampling_time_range = (3600., 3600.)
+    for name in ('rel_standing_envs', 'rel_heading_envs'):
+        if hasattr(cmd, name): setattr(cmd, name, 0.)
+    if hasattr(cmd, 'heading_command'): cmd.heading_command = False
+
+def locomotion_success(falls, timeouts, steps, forward_sum, error_sq_sum, height_sum,
+                       command, min_speed_fraction=.8, max_rmse=.25, min_height=.65):
+    n = steps.clamp_min(1)
+    return (~falls & timeouts & (forward_sum / n >= command * min_speed_fraction)
+            & ((error_sq_sum / n).sqrt() <= max_rmse)
+            & (height_sum / n >= min_height))
+
+def shaped_reward(reward, height, dt, height_weight, target_height):
+    # Penalize low pelvis only; scale as a per-second penalty like Isaac Lab rewards.
+    return reward - dt * height_weight * ((target_height - height).clamp_min(0.) / .2).square()
+
+# G1_DIRECTION_V1
+# Native heading command uses world +X; the three command channels stay unchanged.
+def enable_straight_heading(cfg):
+    cmd = cfg.commands.base_velocity
+    for attr in ('heading_command', 'rel_heading_envs', 'heading_control_stiffness'):
+        if not hasattr(cmd, attr):
+            raise RuntimeError(f'Native velocity command missing {attr}')
+    if not hasattr(cmd.ranges, 'heading'):
+        raise RuntimeError('Native velocity command has no heading range')
+    cmd.heading_command = True
+    cmd.rel_heading_envs = 1.0
+    cmd.heading_control_stiffness = 1.0
+    cmd.ranges.heading = (0.0, 0.0)
+    # Do not clamp the corrective yaw command to zero.
+    cmd.ranges.ang_vel_z = (-0.8, 0.8)
+    # Align initial yaw with the world +X target; leave all other reset noise unchanged.
+    event = getattr(cfg.events, 'reset_base', None)
+    if event is None or 'pose_range' not in event.params:
+        raise RuntimeError('Cannot locate reset_base pose_range; inspect installed reset event')
+    event.params['pose_range'] = dict(event.params['pose_range'], yaw=(0.0, 0.0))
+
+
+def _as_tensor(x):
+    return x.torch if hasattr(x, 'torch') else x
+
+
+def root_yaw_rad(robot):
+    # Isaac Lab 3.0 stores quaternions in XYZW order.
+    data = robot.data
+    q = getattr(data, 'root_link_quat_w', None)
+    if q is None:
+        q = getattr(data, 'root_quat_w', None)
+    if q is None:
+        raise RuntimeError('Cannot locate world-frame root quaternion')
+    q = _as_tensor(q)
+    x, y, z, w = q.unbind(dim=-1)
+    return torch.atan2(2.0 * (w*z + x*y), 1.0 - 2.0 * (y*y + z*z))
+
+
+def _wrap_angle(a):
+    return torch.atan2(torch.sin(a), torch.cos(a))
+
+
+class DirectionTracker:
+    """Track the first/pre-reset pose of each rollout in a fixed path frame.
+
+    Legacy policy: reference is the initial yaw (no command changes).
+    Heading-controlled policy: reference is world +X (target yaw = 0).
+    """
+    def __init__(self, env, straight_heading):
+        self.env = env
+        self.straight_heading = bool(straight_heading)
+        self.origin, yaw = self._snapshot()
+        self.reference = torch.zeros_like(yaw) if self.straight_heading else yaw.clone()
+        self.previous = self.origin.clone()
+        self.progress = torch.zeros_like(yaw)
+        self.lateral = torch.zeros_like(yaw)
+        self.abs_heading_sum = torch.zeros_like(yaw)
+        self.world_error_sum = torch.zeros_like(yaw)
+        self.latest_yaw = yaw.clone()
+
+    def _snapshot(self):
+        robot = self.env.scene['robot']
+        xy = (_as_tensor(robot.data.root_pos_w) - _as_tensor(self.env.scene.env_origins))[:, :2]
+        return xy.detach().clone(), root_yaw_rad(robot).detach().clone()
+
+    def _project(self, xy):
+        c, s = self.reference.cos(), self.reference.sin()
+        return c*xy[:, 0] + s*xy[:, 1], -s*xy[:, 0] + c*xy[:, 1]
+
+    def update(self, telemetry, active, command):
+        xy = telemetry['root_pos_local_m'][:, :2]
+        yaw = telemetry['root_yaw_rad']
+        theta = _wrap_angle(yaw - self.reference)
+        f, l = self._project(xy - self.origin)
+        vf, vl = self._project((xy - self.previous) / self.env.step_dt)
+        error = (vf - command).square() + vl.square()
+        self.progress = torch.where(active, f, self.progress)
+        self.lateral = torch.where(active, l, self.lateral)
+        self.latest_yaw = torch.where(active, yaw, self.latest_yaw)
+        self.abs_heading_sum += torch.where(active, theta.abs(), 0.)
+        self.world_error_sum += torch.where(active, error, 0.)
+        self.previous = torch.where(active[:, None], xy, self.previous)
+        return theta, error
+
+    def directional_ok(self, steps, command, speed_fraction=.8, max_rmse=.25):
+        n = steps.clamp_min(1)
+        return ((self.progress >= command * speed_fraction * steps * self.env.step_dt)
+                & (self.lateral.abs() <= .5)
+                & (torch.rad2deg(self.abs_heading_sum / n) <= 10.)
+                & ((self.world_error_sum / n).sqrt() <= max_rmse))
+
+    def reset(self, done):
+        if not bool(done.any()):
+            return
+        xy, yaw = self._snapshot()  # env.step has returned the post-reset state
+        self.origin[done] = xy[done]
+        self.previous[done] = xy[done]
+        self.reference[done] = 0. if self.straight_heading else yaw[done]
+        self.latest_yaw[done] = yaw[done]
+        for x in (self.progress, self.lateral, self.abs_heading_sum, self.world_error_sum):
+            x[done] = 0.
+
+
+def directional_penalty(theta, world_error, dt):
+    # Initial experimental coefficients, scaled per second like existing rewards.
+    # Clip velocity error to limit reward spikes during falls.
+    return dt * ((1.0 - theta.cos()) + .5 * world_error.clamp(max=4.0))
+
+# G1_PATH_V1
+# Command-level feedback, not a joint-action controller. World +X remains the path.
+class CrossTrackController:
+    def __init__(self, env, speed, gain=.5, max_lateral=.25):
+        self.env = env
+        self.speed = float(speed)
+        self.gain = float(gain)
+        self.max_lateral = float(max_lateral)
+        self.origin_y = self._y().detach().clone()
+        self.pending_reset = torch.zeros_like(self.origin_y, dtype=torch.bool)
+
+    def _y(self):
+        return _as_tensor(self.env.scene['robot'].data.root_pos_w)[:, 1]
+
+    def mark_reset(self, ids):
+        self.pending_reset[ids] = True
+
+    def update(self):
+        y = self._y()
+        self.origin_y = torch.where(self.pending_reset, y, self.origin_y)
+        self.pending_reset.zero_()
+        yaw = root_yaw_rad(self.env.scene['robot'])
+        vx, vy = cross_track_command(y - self.origin_y, yaw, self.speed,
+                                     self.gain, self.max_lateral)
+        cmd = _as_tensor(self.env.command_manager.get_command('base_velocity'))
+        if not isinstance(cmd, torch.Tensor) or cmd.shape != (y.numel(), 3):
+            raise RuntimeError('Expected mutable N x 3 base_velocity command tensor')
+        cmd[:, 0] = vx
+        cmd[:, 1] = vy
+        # Native heading command continues to own channel 2.
+        actual = _as_tensor(self.env.command_manager.get_command('base_velocity'))
+        if not torch.equal(actual[:, :2], cmd[:, :2]):
+            raise RuntimeError('Velocity command update did not persist')
+
+
+def cross_track_command(lateral, yaw, speed, gain=.5, max_lateral=.25):
+    vy_world = (-gain * lateral).clamp(-max_lateral, max_lateral)
+    c, s = yaw.cos(), yaw.sin()
+    # Rotate the desired world-frame translation into the horizontal body frame.
+    return c*speed+s*vy_world, -s*speed+c*vy_world
+
+
+def enable_path_tracking(env, speed):
+    # Called immediately after env.reset(); initial lateral error is zero.
+    env._path_controller = CrossTrackController(env, speed)
+
+
+def cross_track_penalty(lateral, dt):
+    # Experimental penalty, normalized by the existing 0.5 m tolerance.
+    return dt * .25 * (lateral / .5).square().clamp(max=4.)
+
+
+========== audit.py ==========
+"""Auditable deterministic wind scheduling, mutually exclusive episode flags and gated curriculum.
+
+No simulator dependencies; unit-testable on CPU.  A gate is a TRAINING HEURISTIC,
+not a substitute for offline matched evaluation of frozen policies.
+"""
+import math
+from dataclasses import dataclass
+import torch
+
+
+def exclusive_outcomes(terminated, truncated):
+    """Fall takes precedence over time-limit when both are true."""
+    falls=terminated.bool()
+    timeouts=truncated.bool() & ~falls
+    return falls,timeouts,falls|timeouts
+
+
+def prescribed_uniform_wind(time_s, num_envs, speed_mps, heading_deg=0.0,
+                            gust_fraction=0.0, gust_period_s=8.0, device='cpu'):
+    """Deterministic world wind, independent of robot actions/resets/RNG usage.
+
+    A fixed phase is assigned to each env and reused for both controllers;
+    this is a reproducible sinusoidal perturbation, not meteorological turbulence.
+    """
+    if num_envs < 1 or speed_mps < 0 or gust_fraction < 0 or gust_period_s <= 0:
+        raise ValueError('Invalid prescribed wind parameters')
+    phase=2*math.pi*torch.remainder(torch.arange(num_envs,device=device)*0.6180339887498948,1.0)
+    amplitude=(1.0+gust_fraction*torch.sin(2*math.pi*time_s/gust_period_s+phase)).clamp_min(0.0)
+    magnitude=speed_mps*amplitude
+    theta=math.radians(heading_deg)
+    return torch.stack((magnitude*math.cos(theta),magnitude*math.sin(theta),torch.zeros_like(magnitude)),dim=-1)
+
+
+@dataclass
+class GateDecision:
+    tested_episodes: int
+    survival_fraction: float | None
+    ceiling_before: float
+    ceiling_after: float
+    advanced: bool
+    qualified_windows: int
+
+
+class SuccessGatedWindCurriculum:
+    """Step the ceiling up only after repeated success on *exposed* completed episodes.
+
+    Caller must reject insufficiently-exposed episodes.  A completed episode
+    with high wind in only one frame must not count as evidence of robustness.
+    """
+    def __init__(self, start, target, increment=2.0, min_episodes=64,
+                 survival_threshold=0.85, required_windows=2):
+        if not 0 <= start <= target or increment<=0 or min_episodes<1 or required_windows<1:
+            raise ValueError('Invalid gated curriculum settings')
+        if not 0<=survival_threshold<=1:
+            raise ValueError('survival_threshold must be in [0,1]')
+        self.ceiling=float(start); self.target=float(target); self.increment=float(increment)
+        self.min_episodes=int(min_episodes); self.survival_threshold=float(survival_threshold)
+        self.required_windows=int(required_windows)
+        self.episodes=0; self.falls=0; self.consecutive_successes=0
+
+    def add_completed(self, falls, eligible):
+        n=int(eligible.sum().item()); f=int((eligible & falls).sum().item())
+        self.episodes+=n; self.falls+=f
+
+    def check(self):
+        if self.episodes < self.min_episodes: return None
+        survival=1-self.falls/self.episodes
+        before=self.ceiling
+        if survival>=self.survival_threshold:
+            self.consecutive_successes+=1
+            if self.consecutive_successes>=self.required_windows:
+                self.ceiling=min(self.target,self.ceiling+self.increment)
+                self.consecutive_successes=0
+        else:
+            self.consecutive_successes=0
+        result=GateDecision(self.episodes,survival,before,self.ceiling,self.ceiling>before,
+                            self.consecutive_successes)
+        self.episodes=0; self.falls=0
+        return result
+
+========== cfg.py ==========
+"""V5 wind environment with the reconstructed 29-joint / 14-action Playground G1."""
+from isaaclab.utils import configclass
+from isaaclab.managers import SceneEntityCfg, TerminationTermCfg, RewardTermCfg
+from isaaclab.envs import mdp
+from isaaclab.actuators import ImplicitActuatorCfg
+from isaaclab.sim import UsdFileCfg
+from .robot_contract import ACTIVE, HELD, ASSET_DIR, load_contract
+from isaaclab_tasks.core.velocity.config.g1.flat_env_cfg import G1FlatEnvCfg
+
+
+@configclass
+class G1WindSACEnvCfg(G1FlatEnvCfg):
+    # Public scalar controls to override with Isaac Lab config overrides.
+    wind_enable: bool = True
+    wind_min_mps: float = 0.0
+    wind_max_mps: float = 2.0  # keep small initially; raise gradually after baseline checks
+    wind_calm_probability: float = 0.2
+    wind_resample_s: float = 6.0
+    wind_ramp_s: float = 1.0
+    wind_rho: float = 1.225
+    wind_cd_area: float = 0.43
+    # Optional max force safety guard for debugging (N); does not correspond to physical saturation.
+    wind_max_force_n: float = 60.0  # legacy torso mode. Set <= 0 to remove cap.
+    wind_model: str = "torso"  # torso=legacy; panels=per-body box-pressure proxy
+    wind_field: str = "uniform"  # uniform, gust, stochastic_gust, vortex
+    wind_fixed_heading_deg: float = -1.0  # negative = random heading
+    wind_gust_amplitude_mps: float = 0.0
+    wind_gust_period_s: float = 3.0
+    wind_gust_sigma_fraction: float = 0.15  # synthetic stationary OU turbulence (fraction of local mean speed)
+    wind_gust_tau_s: float = 0.8  # autocorrelation time [s], not an empirical hurricane constant
+    wind_vortex_core_radius_m: float = 4.0
+    wind_vortex_inflow_fraction: float = 0.1
+    wind_pressure_coefficient: float = 1.0
+    wind_reference_height_m: float = 10.0  # NHC sustained wind classification at 10 m
+    wind_shear_exponent: float = 0.0  # 0 = no shear (legacy / benchmark). Storm preset chooses 0.14.
+    wind_shear_min_height_m: float = 0.25
+
+    def __post_init__(self):
+        super().__post_init__()
+        # Direct construction skips Isaac Lab CLI preset resolution. Select the
+        # concrete Newton MJWarp preset used by stock G1-Flat playback.
+        self.sim.physics = self.sim.physics.newton_mjwarp
+        self.compute_final_obs = True  # needed to bootstrap on time-limit truncation with SAC
+        model = load_contract()
+        if model.get("leg_collision_revision") != 1:
+            raise RuntimeError("Regenerate robot with updated prepare_robot.py and convert_robot.py before training.")
+        usd = ASSET_DIR / model.get('usd_path', 'NOT_CONVERTED')
+        if not usd.is_file():
+            raise FileNotFoundError('Run convert_robot.py before training.')
+        robot = self.scene.robot
+        # Retain the locomotion task, but replace the robot USD and all actuator groups.
+        robot.spawn = UsdFileCfg(usd_path=str(usd), activate_contact_sensors=True)
+        # MJCF conversion nests rigid links below Robot; match their full paths in Newton.
+        self.scene.contact_forces.prim_path = "{ENV_REGEX_NS}/Robot/.*"
+        # Catch falls even if the imported pelvis has no collision geometry.
+        # Flat terrain only; 0.45 m matches the reference RL fall threshold.
+        self.terminations.pelvis_below_minimum = TerminationTermCfg(
+            func=mdp.root_height_below_minimum, params={"minimum_height": 0.45})
+        robot.init_state.pos = (0., 0., .755)
+        robot.init_state.joint_pos = model['nominal_pose']
+        robot.init_state.joint_vel = {'.*': 0.0}
+        robot.actuators = {}
+        for name, spec in model['joints'].items():
+            robot.actuators[name] = ImplicitActuatorCfg(
+                joint_names_expr=[name], stiffness=spec['kp'],
+                damping=spec['kv'], viscous_friction=spec['passive_damping'],
+                armature=spec['armature'], friction=spec['friction'],
+                joint_effort_limit=spec['torque_limit'])
+        self.actions.joint_pos.joint_names = list(ACTIVE)
+        self.actions.joint_pos.preserve_order = True
+        # Preserve the Isaac Lab action scaling and velocity-tracking reward family.
+        # Restrict stock reward selectors to joints that exist on this robot.
+        self.rewards.joint_deviation_arms.params['asset_cfg'] = SceneEntityCfg('robot', joint_names=list(HELD[1:]))
+        self.rewards.joint_deviation_fingers = None
+        from .leg_collision import leg_crossing_penalty
+        self.rewards.leg_crossing = RewardTermCfg(func=leg_crossing_penalty, weight=-0.5)
+        self.rewards.joint_deviation_torso.params['asset_cfg'] = SceneEntityCfg('robot', joint_names=list(HELD[:1]))
+        # No stock mass/gain randomization overrides of the imported robot.
+        self.events.add_base_mass = None
+        self.episode_length_s = 20.0
+        self.sim.dt = .002
+        self.decimation = 10
+        self.sim.render_interval = 10
+        # Remove other base disturbances to isolate the wind effect during initial experiments.
+        self.events.push_robot = None
+        self.events.base_external_force_torque = None
+        # Change only command distribution (not observation definition).
+        # Training on yaw+forward trajectories still uses the stock 3-component command observation.
+        self.commands.base_velocity.ranges.lin_vel_x = (0.0, 0.8)
+        self.commands.base_velocity.ranges.lin_vel_y = (-0.25, 0.25)
+        self.commands.base_velocity.ranges.ang_vel_z = (-0.8, 0.8)
+
+
+========== sac.py ==========
+"""Direct-action maximum-entropy SAC, with no external policy or teacher."""
+import copy
+import math
+from dataclasses import dataclass
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+
+@dataclass
+class SACConfig:
+    gamma: float = 0.99
+    tau: float = 0.005
+    batch_size: int = 512
+    updates_per_step: int = 1
+    learning_starts: int = 16384  # replay TRANSITIONS, not vectorized simulator steps
+    replay_capacity: int = 262144
+    actor_lr: float = 1.0e-4
+    critic_lr: float = 3.0e-4
+    alpha_lr: float = 1.0e-4
+    alpha_init: float = 0.01
+    target_entropy_scale: float = 1.0
+    grad_clip: float = 5.0
+    history_len: int = 1
+    alpha_floor: float = 0.0  # optional entropy regularization floor, ablation only
+    critic_warmup_updates: int = 0  # G1_DISTURBANCE_V1
+
+
+class DirectActor(nn.Module):
+    def __init__(self, obs_dim: int, action_dim: int):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Linear(obs_dim, 256), nn.ReLU(),
+            nn.Linear(256, 256), nn.ReLU(),
+            nn.Linear(256, 2 * action_dim),
+        )
+        # Small random initial means and moderate independent exploration.
+        nn.init.uniform_(self.net[-1].weight, -0.003, 0.003)
+        nn.init.zeros_(self.net[-1].bias)
+        with torch.no_grad():
+            self.net[-1].bias[action_dim:] = -1.0
+        self.action_dim = action_dim
+
+    def sample(self, obs: torch.Tensor, deterministic: bool = False):
+        mean, log_std = self.net(obs).chunk(2, dim=-1)
+        log_std = log_std.clamp(-5.0, 1.0)
+        std = log_std.exp()
+        z = mean if deterministic else mean + std * torch.randn_like(mean)
+        unit = torch.tanh(z)
+        # Squashed Gaussian log density in normalized action coordinates [-1,1].
+        gaussian_logp = -0.5 * (((z - mean) / std).square() + 2 * log_std + math.log(2 * math.pi))
+        logp = gaussian_logp.sum(-1, keepdim=True)
+        logp -= (2 * (math.log(2) - z - F.softplus(-2*z))).sum(-1, keepdim=True)
+        return unit, logp, unit
+
+    def forward(self, obs, deterministic=True):
+        return self.sample(obs, deterministic=deterministic)[0]
+
+
+class TwinQ(nn.Module):
+    def __init__(self, obs_dim: int, act_dim: int):
+        super().__init__()
+        def q_net():
+            return nn.Sequential(
+                nn.Linear(obs_dim + act_dim, 256), nn.ReLU(),
+                nn.Linear(256, 256), nn.ReLU(),
+                nn.Linear(256, 1),
+            )
+        self.q1, self.q2 = q_net(), q_net()
+
+    def forward(self, obs: torch.Tensor, act: torch.Tensor):
+        x = torch.cat((obs, act), dim=-1)
+        return self.q1(x), self.q2(x)
+
+
+class ReplayBuffer:
+    def __init__(self, capacity: int, obs_dim: int, action_dim: int, device: torch.device):
+        self.capacity = capacity
+        self.device = device
+        self.obs = torch.empty((capacity, obs_dim), device=device)
+        self.next_obs = torch.empty_like(self.obs)
+        self.actions = torch.empty((capacity, action_dim), device=device)
+        self.rewards = torch.empty((capacity, 1), device=device)
+        self.terminated = torch.empty((capacity, 1), device=device)
+        self.size = 0
+        self.pos = 0
+
+    @torch.no_grad()
+    def add(self, obs, action, rewards, next_obs, terminated):
+        n = obs.shape[0]
+        if n > self.capacity:
+            obs, action, rewards, next_obs, terminated = (
+                x[-self.capacity:] for x in (obs, action, rewards, next_obs, terminated)
+            )
+            n = self.capacity
+        idx = (self.pos + torch.arange(n, device=self.device)) % self.capacity
+        self.obs[idx] = obs
+        self.actions[idx] = action
+        self.rewards[idx] = rewards.reshape(-1, 1)
+        self.next_obs[idx] = next_obs
+        self.terminated[idx] = terminated.reshape(-1, 1).float()
+        self.pos = (self.pos + n) % self.capacity
+        self.size = min(self.capacity, self.size + n)
+
+    def sample(self, batch_size):
+        indices = torch.randint(self.size, (batch_size,), device=self.device)
+        return (self.obs[indices], self.actions[indices], self.rewards[indices],
+                self.next_obs[indices], self.terminated[indices])
+
+
+class BinnedReplayBuffer:
+    """Replay reservoir partitioned by *nominal wind* to retain old wind regimes.
+
+    Fixed equal-capacity rings for calm (<=1), weak (1..10), strong (10..25),
+    extreme (>25) m/s. Sample evenly across nonempty bins; labels represent
+    nominal 10 m speed and are not measured body-level gust exposure.
+    This is a new replay distribution and should be tested as an ablation.
+    """
+    def __init__(self, capacity, obs_dim, action_dim, device):
+        if capacity<4: raise ValueError('Need >=4 replay slots for four bins')
+        caps=[capacity//4]*4
+        for i in range(capacity%4): caps[i]+=1
+        self.rings=[ReplayBuffer(c,obs_dim,action_dim,device) for c in caps]
+        self.capacity=capacity; self.device=device
+
+    @property
+    def size(self): return sum(r.size for r in self.rings)
+
+    @property
+    def bin_sizes(self): return [r.size for r in self.rings]
+
+    @torch.no_grad()
+    def add(self,obs,action,rewards,next_obs,terminated,wind_mps=None):
+        if wind_mps is None: raise ValueError('Wind labels required for binned replay')
+        bins=torch.bucketize(wind_mps.reshape(-1),
+                             torch.tensor([1.,10.,25.],device=self.device))
+        for i,ring in enumerate(self.rings):
+            mask=bins==i
+            if bool(mask.any()):
+                ring.add(obs[mask],action[mask],rewards[mask],next_obs[mask],terminated[mask])
+
+    def sample(self,batch_size):
+        alive=[r for r in self.rings if r.size>0]
+        if not alive: raise ValueError('Replay buffer empty')
+        base,remainder=divmod(batch_size,len(alive))
+        allocations=[base+(i<remainder) for i in range(len(alive))]
+        sets=[ring.sample(n) for ring,n in zip(alive,allocations) if n]
+        out=[torch.cat([part[j] for part in sets],0) for j in range(5)]
+        index=torch.randperm(batch_size,device=self.device)
+        return tuple(x[index] for x in out)
+
+
+class SACAgent:
+    def __init__(self, obs_dim: int, act_dim: int, device: str, cfg: SACConfig):
+        self.cfg, self.device = cfg, device
+        if cfg.history_len < 1 or obs_dim % cfg.history_len:
+            raise ValueError('Observation dimension must be divisible by history_len')
+        self.actor = DirectActor(obs_dim, act_dim).to(device)
+        self.critic = TwinQ(obs_dim, act_dim).to(device)
+        self.critic_target = copy.deepcopy(self.critic).requires_grad_(False)
+        self.actor_opt = torch.optim.Adam(self.actor.net.parameters(), lr=cfg.actor_lr)
+        self.critic_opt = torch.optim.Adam(self.critic.parameters(), lr=cfg.critic_lr)
+        self.log_alpha = torch.tensor(math.log(cfg.alpha_init), device=device, requires_grad=True)
+        self.alpha_opt = torch.optim.Adam([self.log_alpha], lr=cfg.alpha_lr)
+        self.target_entropy = -cfg.target_entropy_scale * act_dim
+        self.num_updates = 0
+
+    @torch.no_grad()
+    def act(self, obs, deterministic=False):
+        return self.actor(obs, deterministic=deterministic)
+
+    def update(self, batch):
+        obs, action, reward, next_obs, terminated = batch
+        alpha = self.log_alpha.exp().detach()
+        with torch.no_grad():
+            next_act, next_logp, _ = self.actor.sample(next_obs)
+            tq1, tq2 = self.critic_target(next_obs, next_act)
+            target = reward + self.cfg.gamma * (1 - terminated) * (torch.minimum(tq1, tq2) - alpha * next_logp)
+        q1, q2 = self.critic(obs, action)
+        critic_loss = F.mse_loss(q1, target) + F.mse_loss(q2, target)
+        self.critic_opt.zero_grad(set_to_none=True)
+        critic_loss.backward()
+        nn.utils.clip_grad_norm_(self.critic.parameters(), self.cfg.grad_clip)
+        self.critic_opt.step()
+
+        # Critic provides gradients wrt actions, but isn't itself optimized during actor update.
+        for p in self.critic.parameters():
+            p.requires_grad_(False)
+        new_action, logp, unit = self.actor.sample(obs)
+        aq1, aq2 = self.critic(obs, new_action)
+        actor_loss = (alpha * logp - torch.minimum(aq1, aq2)).mean()
+        actor_update_enabled = self.num_updates >= self.cfg.critic_warmup_updates
+        if actor_update_enabled:
+            self.actor_opt.zero_grad(set_to_none=True)
+            actor_loss.backward()
+            nn.utils.clip_grad_norm_(self.actor.net.parameters(), self.cfg.grad_clip)
+            self.actor_opt.step()
+        for p in self.critic.parameters():
+            p.requires_grad_(True)
+
+        alpha_loss = -(self.log_alpha * (logp.detach() + self.target_entropy)).mean()
+        if actor_update_enabled:
+            self.alpha_opt.zero_grad(set_to_none=True)
+            alpha_loss.backward()
+            self.alpha_opt.step()
+            if self.cfg.alpha_floor > 0:
+                with torch.no_grad():
+                    self.log_alpha.clamp_(min=math.log(self.cfg.alpha_floor))
+
+        with torch.no_grad():
+            for target_p, p in zip(self.critic_target.parameters(), self.critic.parameters()):
+                target_p.lerp_(p, self.cfg.tau)
+        self.num_updates += 1
+        return {'critic_loss': critic_loss.item(), 'actor_loss': actor_loss.item(),
+                'alpha': self.log_alpha.exp().item(), 'action_rms': unit.square().mean().sqrt().item(),
+                'actor_update_enabled': int(actor_update_enabled),
+                'actor_entropy':(-logp.detach()).mean().item(),
+                'actor_log_std_mean':self.actor.net(obs).detach().chunk(2,dim=-1)[1].clamp(-5.,1.).mean().item()}
+
+    def state_dict(self):
+        return {'actor': self.actor.state_dict(), 'critic': self.critic.state_dict(),
+                'critic_target': self.critic_target.state_dict(),
+                'actor_opt': self.actor_opt.state_dict(), 'critic_opt': self.critic_opt.state_dict(),
+                'alpha_opt': self.alpha_opt.state_dict(), 'log_alpha': self.log_alpha.detach(),
+                'num_updates': self.num_updates}
+
+    def load_state_dict(self, saved):
+        for key in ('actor','critic','critic_target','actor_opt','critic_opt','alpha_opt'):
+            getattr(self, key).load_state_dict(saved[key])
+        with torch.no_grad():
+            self.log_alpha.copy_(saved['log_alpha'])
+        self.num_updates = int(saved.get('num_updates', 0))
+========== TRAINING ==========
+"""Train an independent, direct-action SAC policy on the existing 14-action G1."""
+import argparse, csv, json, time
+from pathlib import Path
+from datetime import datetime
+
+
+def get_args():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--stage', choices=('calm','wind'), default='calm')
+    # G1_DIRECTION_V1: default inherits the checkpoint's command mode.
+    p.add_argument('--straight_heading', action=argparse.BooleanOptionalAction, default=None)
+    # G1_PATH_V1: inherit mode on warm start unless explicitly overridden.
+    p.add_argument('--path_tracking', action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument('--init_checkpoint', type=Path, help='Warm-start from a PURE SAC checkpoint; replay and curriculum restart')
+    p.add_argument('--num_envs', type=int, default=256)
+    p.add_argument('--steps', type=int, default=1000000)
+    p.add_argument('--max_runtime_minutes', type=float, default=120.)
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--command_forward_mps', type=float, default=.5)
+    p.add_argument('--history_len', type=int, default=4)
+    p.add_argument('--learning_starts', type=int, default=131072)
+    p.add_argument('--batch_size', type=int, default=1024)
+    p.add_argument('--updates_per_step', type=int, default=4)
+    p.add_argument('--replay_capacity', type=int, default=1048576)
+    p.add_argument('--replay_strategy', choices=('uniform','balanced'), default='balanced')
+    p.add_argument('--actor_lr', type=float, default=3e-4)
+    # G1_DISTURBANCE_V1: opt-in reward and critic adaptation.
+    p.add_argument('--forward_error_weight', type=float, default=0.)
+    p.add_argument('--critic_warmup_updates', type=int, default=0)
+    p.add_argument('--height_weight', type=float, default=.5)
+    p.add_argument('--target_height', type=float, default=.72)
+    p.add_argument('--flat_orientation_weight', type=float, default=-1.)
+    p.add_argument('--gate_start_mps', type=float, default=4.)
+    p.add_argument('--wind_max', type=float, default=42.)
+    p.add_argument('--gate_increment_mps', type=float, default=2.)
+    p.add_argument('--gate_success', type=float, default=.85)
+    p.add_argument('--gate_min_episodes', type=int, default=128)
+    p.add_argument('--gate_required_windows', type=int, default=2)
+    p.add_argument('--gate_exposure_level', type=float, default=.65)
+    p.add_argument('--gate_exposure_fraction', type=float, default=.4)
+    p.add_argument('--gate_max_rmse', type=float, default=.25)
+    p.add_argument('--gate_min_speed_fraction', type=float, default=.8)
+    p.add_argument('--gate_min_height', type=float, default=.65)
+    p.add_argument('--wind_min_fraction', type=float, default=.8)
+    p.add_argument('--wind_calm_probability', type=float, default=.1)
+    p.add_argument('--wind_pressure_coefficient', type=float, default=1.)
+    p.add_argument('--wind_reference_height_m', type=float, default=10.)
+    p.add_argument('--wind_shear_exponent', type=float, default=.14)
+    p.add_argument('--wind_force_cap_n', type=float, default=0.)
+    p.add_argument('--save_every', type=int, default=2500)
+    p.add_argument('--log_every', type=int, default=250)
+    p.add_argument('--video', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--video_length', type=int, default=200)
+    p.add_argument('--video_interval', type=int, default=1000)
+    p.add_argument('--video_headless', action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument('--kit', action='store_true')
+    a=p.parse_args()
+    if a.stage=='wind' and a.init_checkpoint is None: p.error('Wind stage requires a validated calm-air pure SAC --init_checkpoint')
+    if a.init_checkpoint is not None and not a.init_checkpoint.is_file(): p.error('Checkpoint not found')
+    if min(a.num_envs,a.steps,a.history_len,a.batch_size,a.updates_per_step,a.save_every,a.log_every,a.replay_capacity)<1 or a.max_runtime_minutes<0 or a.learning_starts<1: p.error('Invalid training sizes or duration')
+    if a.command_forward_mps<=0 or a.height_weight<0 or a.flat_orientation_weight>0: p.error('Invalid locomotion settings')
+    if not 0<=a.gate_start_mps<=a.wind_max or a.gate_increment_mps<=0 or a.gate_min_episodes<1 or a.gate_required_windows<1: p.error('Invalid gate')
+    if not all(0<=x<=1 for x in (a.gate_success,a.gate_exposure_level,a.gate_exposure_fraction,a.wind_calm_probability,a.wind_min_fraction,a.gate_min_speed_fraction)): p.error('Invalid gate fractions')
+    if a.gate_max_rmse<=0 or a.gate_min_height<=0 or a.wind_reference_height_m<=0 or not 0<=a.wind_shear_exponent<=.5 or a.wind_pressure_coefficient<0 or a.wind_force_cap_n<0: p.error('Invalid physics or gate settings')
+    if a.learning_starts>a.replay_capacity or a.batch_size>a.replay_capacity: p.error('Replay capacity too small')
+    if not 0 <= a.forward_error_weight <= 100 or a.critic_warmup_updates < 0:
+        p.error('Invalid disturbance-rejection settings')
+    return a
+
+
+def main():
+    a=get_args(); app=None
+    if a.kit:
+        from isaaclab.app import AppLauncher
+        app=AppLauncher(headless=True).app
+    try: run(a)
+    finally:
+        if app is not None: app.close()
+
+
+def run(a):
+    import torch
+    from g1_wind_sac_14.cfg import G1WindSACEnvCfg
+    from g1_wind_sac_14.env import G1WindSACEnv
+    from g1_wind_sac_14.sac import SACAgent,SACConfig,ReplayBuffer,BinnedReplayBuffer
+    from g1_wind_sac_14.history import ObservationHistory
+    from g1_wind_sac_14.audit import exclusive_outcomes,SuccessGatedWindCurriculum
+    from g1_wind_sac_14.locomotion import FORMAT,fixed_forward_command,locomotion_success,shaped_reward,enable_straight_heading,DirectionTracker,directional_penalty,enable_path_tracking,cross_track_penalty
+    from g1_wind_sac_14.robot_contract import contract_id,validate_checkpoint_contract,load_contract
+    from g1_wind_sac_14.recording import configure_video,follow_robot_camera,camera_capture_active
+    torch.manual_seed(a.seed)
+    saved=None
+    if a.init_checkpoint:
+        saved=torch.load(a.init_checkpoint,map_location='cpu',weights_only=True)
+        if saved.get('format')!=FORMAT: raise ValueError('Only pure SAC checkpoints are compatible; PPO/residual checkpoints are rejected.')
+        validate_checkpoint_contract(saved)
+        if saved['sac_cfg']['history_len']!=a.history_len: raise ValueError('History length differs from checkpoint')
+    cfg=G1WindSACEnvCfg(); cfg.scene.num_envs=a.num_envs; cfg.seed=a.seed
+    if a.straight_heading is None:
+        a.straight_heading = bool(saved and saved['training_args'].get('straight_heading', False))
+    if a.stage == 'wind' and not a.straight_heading:
+        raise ValueError('Validate a heading-controlled calm checkpoint before wind training')
+    fixed_forward_command(cfg,a.command_forward_mps)
+    if a.path_tracking is None:
+        a.path_tracking = bool(saved and saved['training_args'].get('path_tracking', False))
+    if a.path_tracking and not a.straight_heading:
+        raise ValueError('Path tracking requires --straight_heading')
+    if a.straight_heading: enable_straight_heading(cfg)
+    print('[PATH] path_tracking=', a.path_tracking, flush=True)
+    print('[DIRECTION] straight_heading=', a.straight_heading, flush=True)
+    cfg.rewards.flat_orientation_l2.weight=a.flat_orientation_weight
+    wind=a.stage=='wind'
+    cfg.wind_enable=wind; cfg.wind_model='panels'; cfg.wind_field='stochastic_gust'
+    cfg.wind_max_mps=a.gate_start_mps if wind else 0.; cfg.wind_min_mps=a.wind_min_fraction*cfg.wind_max_mps
+    cfg.wind_calm_probability=a.wind_calm_probability; cfg.wind_max_force_n=a.wind_force_cap_n
+    cfg.wind_pressure_coefficient=a.wind_pressure_coefficient; cfg.wind_reference_height_m=a.wind_reference_height_m
+    cfg.wind_shear_exponent=a.wind_shear_exponent; cfg.wind_resample_s=12.; cfg.wind_ramp_s=2.
+    out=Path(__file__).resolve().parent/'runs'/'pure_sac'/a.stage/datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+    out.mkdir(parents=True); (out/'run_config.json').write_text(json.dumps(vars(a),default=str,indent=2))
+    (out/'robot_manifest.json').write_text(json.dumps(load_contract(),indent=2))
+    if a.video: configure_video(cfg,output_dir=out/'videos',video_length=a.video_length,video_interval=a.video_interval,fps=50,headless=a.video_headless,filename_prefix='train')
+    env=G1WindSACEnv(cfg)
+    try:
+        env.capture_eval_telemetry=True
+        raw,_=env.reset(); hist=ObservationHistory(raw['policy'],a.history_len); obs=hist.flattened()
+        direction=DirectionTracker(env,a.straight_heading)
+        if a.path_tracking: enable_path_tracking(env,a.command_forward_mps)
+        odim=obs.shape[-1]; adim=env.action_manager.total_action_dim
+        if (raw['policy'].shape[-1],adim)!=(84,14): raise RuntimeError('Unexpected robot observation/action interface')
+        sc=SACConfig(history_len=a.history_len,learning_starts=a.learning_starts,batch_size=a.batch_size,updates_per_step=a.updates_per_step,replay_capacity=a.replay_capacity,actor_lr=a.actor_lr,critic_warmup_updates=a.critic_warmup_updates)
+        agent=SACAgent(odim,adim,env.device,sc)
+        if saved:
+            if tuple(saved['dimensions'])!=(odim,adim): raise ValueError('Checkpoint dimensions differ')
+            # Warm-start weights only; optimizers, entropy and replay are fresh.
+            agent.actor.load_state_dict(saved['agent']['actor']); agent.critic.load_state_dict(saved['agent']['critic']); agent.critic_target.load_state_dict(saved['agent']['critic_target'])
+        if a.forward_error_weight and not a.straight_heading:
+            raise ValueError('Longitudinal reward requires straight heading')
+        balanced=wind and a.replay_strategy=='balanced'
+        replay=(BinnedReplayBuffer if balanced else ReplayBuffer)(a.replay_capacity,odim,adim,torch.device(env.device))
+        if balanced and a.learning_starts>min(r.capacity for r in replay.rings): raise ValueError('learning_starts exceeds single wind-bin capacity')
+        gate=SuccessGatedWindCurriculum(a.gate_start_mps,a.wind_max,a.gate_increment_mps,a.gate_min_episodes,a.gate_success,a.gate_required_windows) if wind and a.gate_start_mps < a.wind_max else None
+        def zeros(): return torch.zeros(a.num_envs,device=env.device)
+        steps=zeros(); forward=zeros(); err=zeros(); height=zeros(); exposure=zeros(); crossing=zeros(); valid=torch.ones(a.num_envs,device=env.device,dtype=torch.bool)
+        counts=dict(completed=0,falls=0,locomotion_successes=0,body_locomotion_successes=0,directional_successes=0,strict_directional_successes=0); started=time.monotonic(); metrics={}
+        def save(k):
+            path=out/f'sac_{k}.pt'; torch.save(dict(format=FORMAT,stage=a.stage,step=k,robot_contract_sha256=contract_id(),dimensions=(odim,adim),sac_cfg=vars(sc),agent=agent.state_dict(),training_args={key:str(v) if isinstance(v,Path) else v for key,v in vars(a).items()},wind_ceiling=env.cfg.wind_max_mps,note='Weights/optimizers only; no replay, simulator or exact resume state.'),path); print('[SAVED]',path,flush=True)
+        print(f'[PURE SAC] stage={a.stage} obs={odim} actions={adim}; no teacher; output={out}',flush=True)
+        fields=['step','total_transitions','replay_size','sac_updates','raw_reward','learning_reward','forward_mps','velocity_rmse_mps','pelvis_height_m','mean_lean_deg','mean_foot_separation_m','mean_knee_separation_m','crossing_fraction','completed','falls','locomotion_successes','body_locomotion_successes','directional_successes','mean_heading_error_deg','world_velocity_rmse_mps','wind_ceiling_mps','torso_wind_mps','net_force_n','alpha','critic_loss','actor_loss','action_rms','gate_advanced','strict_directional_successes','world_forward_mps','forward_error_rmse_mps','forward_penalty','actor_entropy','actor_log_std_mean','actor_update_enabled']
+        with (out/'train_metrics.csv').open('w',newline='') as file:
+            writer=csv.DictWriter(file,fieldnames=fields); writer.writeheader()
+            for k in range(1,a.steps+1):
+                if a.video and camera_capture_active(k-1,a.video_length,a.video_interval): follow_robot_camera(env)
+                with torch.no_grad():
+                    action=agent.act(obs); nominal=env._wind_speed.clone()
+                    nxt,rew,term,trunc,extra=env.step(action); falls,timeouts,done=exclusive_outcomes(term,trunc)
+                    t=extra['wind_eval_telemetry']; v=t['root_lin_vel_b_mps']; z=t['root_pos_local_m'][:,2]
+                    error=(v[:,0]-a.command_forward_mps).square()+v[:,1].square()
+                    # Same pre-reset finite-difference path-frame velocity as DirectionTracker.
+                    vf, _ = direction._project((t['root_pos_local_m'][:, :2] - direction.previous) / env.step_dt)
+                    forward_error_sq = (vf - a.command_forward_mps).square()
+                    theta, world_error=direction.update(t,torch.ones_like(done,dtype=torch.bool),a.command_forward_mps)
+                    steps+=1; forward+=v[:,0]; err+=error; height+=z
+                    crossed=(t['foot_separation_m']<0)|(t['knee_separation_m']<0)
+                    crossing+=crossed.float()
+                    success=locomotion_success(falls,timeouts,steps,forward,err,height,a.command_forward_mps,a.gate_min_speed_fraction,a.gate_max_rmse,a.gate_min_height)
+                    success &= crossing <= .01 * steps
+                    body_success=success.clone()
+                    directional_success=body_success & direction.directional_ok(steps,a.command_forward_mps,a.gate_min_speed_fraction,a.gate_max_rmse)
+                    counts['body_locomotion_successes']+=int(body_success.sum())
+                    counts['directional_successes']+=int(directional_success.sum())
+                    mean_world_forward = direction.progress / (steps.clamp_min(1) * env.step_dt)
+                    strict = directional_success & (mean_world_forward <= 1.2 * a.command_forward_mps)
+                    counts['strict_directional_successes']+=int(strict.sum())
+                    if a.straight_heading: success=directional_success
+                    if gate:
+                        exposure+=(nominal>=a.gate_exposure_level*gate.ceiling).float()
+                        eligible=done & valid & ((exposure>=a.gate_exposure_fraction*steps)|falls)
+                        gate.add_completed(~success,eligible)
+                    counts['completed']+=int(done.sum()); counts['falls']+=int(falls.sum()); counts['locomotion_successes']+=int(success.sum())
+                    for x in (steps,forward,err,height,exposure,crossing): x[done]=0
+                    valid[done]=True
+                    learn=shaped_reward(rew,z,env.step_dt,a.height_weight,a.target_height)
+                    if a.straight_heading: learn=learn-directional_penalty(theta,world_error,env.step_dt)
+                    if a.path_tracking: learn=learn-cross_track_penalty(direction.lateral,env.step_dt)
+                    forward_penalty = env.step_dt * a.forward_error_weight * forward_error_sq.clamp(max=1.)
+                    learn = learn - forward_penalty
+                    direction.reset(done)
+                    final=extra['final_obs']['policy'] if bool(done.any()) else None
+                    terminal,new=hist.advance(nxt['policy'],done,final)
+                    next_obs=torch.where(done[:,None],terminal,new)
+                    if balanced: replay.add(obs,action,learn,next_obs,falls,wind_mps=nominal)
+                    else: replay.add(obs,action,learn,next_obs,falls)
+                    obs=new
+                if replay.size>=max(a.learning_starts,a.batch_size):
+                    for _ in range(a.updates_per_step): metrics=agent.update(replay.sample(a.batch_size))
+                advanced=False
+                if k%a.log_every==0:
+                    decision=gate.check() if gate else None
+                    if decision and decision.advanced:
+                        advanced=True; env.cfg.wind_max_mps=gate.ceiling; env.cfg.wind_min_mps=a.wind_min_fraction*gate.ceiling
+                        # Exclude already-started episodes from the next stage's window.
+                        valid[:]=False
+                    row=dict(step=k,total_transitions=k*a.num_envs,replay_size=replay.size,sac_updates=agent.num_updates,raw_reward=float(rew.mean()),learning_reward=float(learn.mean()),forward_mps=float(v[:,0].mean()),velocity_rmse_mps=float(error.mean().sqrt()),pelvis_height_m=float(z.mean()),mean_lean_deg=float(t['lean_deg'].mean()),mean_foot_separation_m=float(t['foot_separation_m'].mean()),mean_knee_separation_m=float(t['knee_separation_m'].mean()),crossing_fraction=float(crossed.float().mean()),**counts,wind_ceiling_mps=env.cfg.wind_max_mps,torso_wind_mps=float(t['wind_torso_world_mps'].norm(dim=-1).mean()),net_force_n=float(t['wind_net_force_world_n'].norm(dim=-1).mean()),gate_advanced=int(advanced))
+                    row.update(mean_heading_error_deg=float(torch.rad2deg(theta.abs()).mean()),world_velocity_rmse_mps=float(world_error.mean().sqrt()))
+                    row.update(world_forward_mps=float(vf.mean()),forward_error_rmse_mps=float(forward_error_sq.mean().sqrt()),forward_penalty=float(forward_penalty.mean()))
+                    row.update({key:metrics.get(key,'') for key in ('alpha','critic_loss','actor_loss','action_rms','actor_entropy','actor_log_std_mean','actor_update_enabled')}); writer.writerow(row); file.flush()
+                    print(f"step={k} reward={row['raw_reward']:.4f} forward={row['forward_mps']:.3f} rmse={row['velocity_rmse_mps']:.3f} height={row['pelvis_height_m']:.3f} success={counts['locomotion_successes']}/{counts['completed']} wind={env.cfg.wind_max_mps:g} updates={agent.num_updates}",flush=True)
+                stop=bool(a.max_runtime_minutes and time.monotonic()-started>=60*a.max_runtime_minutes)
+                if k%a.save_every==0 or k==a.steps or stop: save(k)
+                if stop: break
+        print('[DONE]',out,flush=True)
+    finally: env.close()
+
+if __name__=='__main__': main()
+========== EVALUATION ==========
+"""Evaluate direct SAC at fixed wind speeds and a fixed forward walking command."""
+import argparse, csv, json
+from datetime import datetime
+from pathlib import Path
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--checkpoint',type=Path,required=True)
+    # G1_PATH_V1: optional evaluation-only command ablation.
+    p.add_argument('--path_tracking', action=argparse.BooleanOptionalAction, default=None)
+    p.add_argument('--baseline_checkpoint',type=Path,help='Optional calm-air pure SAC checkpoint for comparison')
+    p.add_argument('--wind_speeds',type=float,nargs='+',default=[0.,10.,20.,30.,42.])
+    p.add_argument('--num_envs',type=int,default=16)
+    p.add_argument('--steps',type=int,default=1000,help='One fixed-horizon rollout; max 1000 steps (20 s)')
+    p.add_argument('--seed',type=int,default=42)
+    p.add_argument('--command_forward_mps',type=float,default=.5)
+    p.add_argument('--heading_deg',type=float,default=0.)
+    p.add_argument('--gust_fraction',type=float,default=0.)
+    p.add_argument('--gust_period_s',type=float,default=8.)
+    p.add_argument('--video',action='store_true')
+    p.add_argument('--video_at_wind',type=float,default=0.)
+    p.add_argument('--video_length',type=int,default=1000)
+    p.add_argument('--kit',action='store_true')
+    a=p.parse_args()
+    if not 1<=a.steps<=1000 or a.num_envs<1 or any(w<0 for w in a.wind_speeds) or a.command_forward_mps<=0 or a.gust_fraction<0 or a.gust_period_s<=0: p.error('Invalid evaluation settings')
+    if a.video and not 1<=a.video_length<=a.steps: p.error('Video length must be between 1 and steps')
+    app=None
+    if a.kit:
+        from isaaclab.app import AppLauncher
+        app=AppLauncher(headless=True).app
+    try: run(a)
+    finally:
+        if app is not None: app.close()
+
+
+def run(a):
+    import torch
+    from g1_wind_sac_14.cfg import G1WindSACEnvCfg
+    from g1_wind_sac_14.env import G1WindSACEnv
+    from g1_wind_sac_14.sac import SACAgent,SACConfig
+    from g1_wind_sac_14.history import ObservationHistory
+    from g1_wind_sac_14.audit import exclusive_outcomes
+    from g1_wind_sac_14.locomotion import FORMAT,fixed_forward_command,locomotion_success,shaped_reward,enable_straight_heading,DirectionTracker,directional_penalty,enable_path_tracking,cross_track_penalty
+    from g1_wind_sac_14.robot_contract import validate_checkpoint_contract
+    from g1_wind_sac_14.recording import configure_video,follow_robot_camera,camera_capture_active
+    cases=[('sac',a.checkpoint)]
+    if a.baseline_checkpoint: cases.insert(0,('calm_sac',a.baseline_checkpoint))
+    loaded=[]
+    for label,path in cases:
+        ck=torch.load(path,map_location='cpu',weights_only=True)
+        if ck.get('format')!=FORMAT: raise ValueError('Expected direct SAC checkpoint; residual/PPO checkpoints are incompatible')
+        validate_checkpoint_contract(ck); loaded.append((label,ck))
+    # Use the same physical wind settings for every controller in the comparison.
+    settings=loaded[-1][1]['training_args']
+    out=Path(__file__).resolve().parent/'runs'/'pure_sac'/'evaluation'/datetime.now().strftime('%Y%m%d_%H%M%S_%f'); out.mkdir(parents=True)
+    (out/'experiment.json').write_text(json.dumps(dict(args=vars(a),wind_settings={k:settings[k] for k in ('wind_reference_height_m','wind_shear_exponent','wind_pressure_coefficient','wind_force_cap_n')},note='Fixed horizon; first episode only, post-fall steps excluded from kinematic metrics. At zero wind external aerodynamics disabled, matching calm training. Positive wind uses prescribed deterministic field.'),default=str,indent=2))
+    rows=[]
+    for wind in a.wind_speeds:
+        for label,ck in loaded:
+            torch.manual_seed(a.seed)
+            cfg=G1WindSACEnvCfg(); cfg.scene.num_envs=a.num_envs; cfg.seed=a.seed
+            # G1_DIRECTION_V1: preserve each checkpoint's native command mode.
+            straight=bool(ck['training_args'].get('straight_heading', False))
+            fixed_forward_command(cfg,a.command_forward_mps)
+            path_mode=bool(ck['training_args'].get('path_tracking',False)) if a.path_tracking is None else a.path_tracking
+            if path_mode and not straight: raise ValueError('Path tracking needs a straight-heading checkpoint')
+            if straight: enable_straight_heading(cfg)
+            cfg.rewards.flat_orientation_l2.weight=settings['flat_orientation_weight']
+            cfg.wind_enable=wind>0.; cfg.wind_model='panels'; cfg.wind_field='uniform'; cfg.wind_min_mps=wind; cfg.wind_max_mps=wind; cfg.wind_calm_probability=0.
+            for key in ('wind_reference_height_m','wind_shear_exponent','wind_pressure_coefficient'): setattr(cfg,key,settings[key])
+            cfg.wind_max_force_n=settings['wind_force_cap_n']
+            case=out/f'{label}_wind_{wind:g}mps'; case.mkdir()
+            video=a.video and abs(wind-a.video_at_wind)<1e-6
+            if video: configure_video(cfg,output_dir=case/'videos',video_length=a.video_length,headless=True,filename_prefix=case.name)
+            env=G1WindSACEnv(cfg)
+            try:
+                env.capture_eval_telemetry=True; raw,_=env.reset(); env.enable_prescribed_wind(wind,a.heading_deg,a.gust_fraction,a.gust_period_s)
+                h=ObservationHistory(raw['policy'],ck['sac_cfg']['history_len']); obs=h.flattened(); dims=(obs.shape[-1],env.action_manager.total_action_dim)
+                if tuple(ck['dimensions'])!=dims: raise ValueError('Checkpoint dimensions differ from environment')
+                agent=SACAgent(*dims,env.device,SACConfig(**ck['sac_cfg'])); agent.load_state_dict(ck['agent']); agent.actor.eval()
+                n=a.num_envs; dev=env.device
+                direction=DirectionTracker(env,straight)
+                if path_mode: enable_path_tracking(env,a.command_forward_mps)
+                # Store first-rollout trajectory on device, transfer once after evaluation.
+                trajectory=[torch.stack((direction.origin[:,0],direction.origin[:,1],direction.latest_yaw,torch.ones(n,device=dev)),dim=-1)]
+                def zeros(): return torch.zeros(n,device=dev)
+                alive=torch.ones(n,dtype=torch.bool,device=dev); first_fall=torch.zeros_like(alive); ended=torch.zeros_like(alive)
+                steps=zeros(); fwd=zeros(); err=zeros(); height=zeros(); lean=zeros(); reward=zeros(); force=zeros(); torso=zeros(); crossing=zeros()
+                with (case/'step_metrics.csv').open('w',newline='') as f:
+                    writer=csv.writer(f); writer.writerow(['step','active_first_rollouts','falls_cumulative','mean_forward_mps','velocity_rmse_mps','mean_pelvis_height_m','mean_lean_deg'])
+                    for k in range(a.steps):
+                        if video and camera_capture_active(k,a.video_length,0): follow_robot_camera(env)
+                        with torch.inference_mode():
+                            act=agent.act(obs,deterministic=True); nxt,rew,term,trunc,extra=env.step(act); falls,timeouts,done=exclusive_outcomes(term,trunc)
+                            final=extra['final_obs']['policy'] if bool(done.any()) else None; _,obs=h.advance(nxt['policy'],done,final)
+                            t=extra['wind_eval_telemetry']; v=t['root_lin_vel_b_mps']; z=t['root_pos_local_m'][:,2]; e=(v[:,0]-a.command_forward_mps).square()+v[:,1].square()
+                            theta,world_error=direction.update(t,alive,a.command_forward_mps)
+                            xy=t['root_pos_local_m'][:,:2]
+                            trajectory.append(torch.stack((xy[:,0],xy[:,1],t['root_yaw_rad'],alive.float()),dim=-1))
+                            crossing+= (alive & ((t['foot_separation_m']<0)|(t['knee_separation_m']<0))).float()
+                            steps+=alive.float(); fwd+=torch.where(alive,v[:,0],0.); err+=torch.where(alive,e,0.); height+=torch.where(alive,z,0.); lean+=torch.where(alive,t['lean_deg'],0.)
+                            shaped=shaped_reward(rew,z,env.step_dt,ck['training_args']['height_weight'],ck['training_args']['target_height'])
+                            if straight: shaped=shaped-directional_penalty(theta,world_error,env.step_dt)
+                            if path_mode: shaped=shaped-cross_track_penalty(direction.lateral,env.step_dt)
+                            reward+=torch.where(alive,shaped,0.)
+                            force+=torch.where(alive,t['wind_net_force_world_n'].norm(dim=-1),0.); torso+=torch.where(alive,t['wind_torso_world_mps'].norm(dim=-1),0.)
+                            first_fall|=alive & falls; ended|=alive & timeouts; alive &= ~done
+                            denom=steps.sum().clamp_min(1); writer.writerow([k+1,int(alive.sum()),int(first_fall.sum()),float(fwd.sum()/denom),float((err.sum()/denom).sqrt()),float(height.sum()/denom),float(lean.sum()/denom)])
+                reached_horizon=(steps>=a.steps)&~first_fall
+                success=locomotion_success(first_fall,reached_horizon,steps,fwd,err,height,a.command_forward_mps,settings['gate_min_speed_fraction'],settings['gate_max_rmse'],settings['gate_min_height'])
+                success &= crossing <= .01 * steps
+                directional_success=success & direction.directional_ok(steps,a.command_forward_mps,settings['gate_min_speed_fraction'],settings['gate_max_rmse'])
+                denom=steps.sum().clamp_min(1)
+                result=dict(controller=label,wind_reference_mps=wind,horizon_s=a.steps*env.step_dt,initial_rollouts=n,falls=int(first_fall.sum()),survived=int(reached_horizon.sum()),early_nonfall_ends=int((ended&~reached_horizon).sum()),survival_fraction=float(reached_horizon.float().mean()),locomotion_success_fraction=float(success.float().mean()),mean_forward_mps=float(fwd.sum()/denom),velocity_tracking_rmse_mps=float((err.sum()/denom).sqrt()),mean_pelvis_height_m=float(height.sum()/denom),mean_lean_deg=float(lean.sum()/denom),mean_reward_per_step=float(reward.sum()/denom),mean_torso_wind_mps=float(torso.sum()/denom),mean_resultant_force_n=float(force.sum()/denom),crossing_step_fraction=float(crossing.sum()/denom))
+                result.update(path_tracking=path_mode,straight_heading=straight,directional_success_fraction=float(directional_success.float().mean()),mean_net_forward_m=float(direction.progress.mean()),mean_abs_final_lateral_m=float(direction.lateral.abs().mean()),mean_abs_heading_error_deg=float(torch.rad2deg(direction.abs_heading_sum.sum()/denom)),world_velocity_rmse_mps=float((direction.world_error_sum.sum()/denom).sqrt()))
+                with (case/'trajectory.csv').open('w',newline='') as f:
+                    w=csv.writer(f); w.writerow(['env_id','step','time_s','x_local_m','y_local_m','yaw_rad','target_yaw_rad'])
+                    samples=torch.stack(trajectory).cpu().tolist(); refs=direction.reference.cpu().tolist()
+                    for k,frame in enumerate(samples):
+                        for i,(x,y,yaw,valid) in enumerate(frame):
+                            if valid: w.writerow([i,k,k*env.step_dt,x,y,yaw,refs[i]])
+                with (case/'rollouts.csv').open('w',newline='') as f:
+                    writer=csv.writer(f); writer.writerow(['env_id','steps','fall','survived_horizon','locomotion_success','integrated_body_forward_m','forward_mps','rmse_mps','mean_pelvis_height_m','mean_lean_deg','directional_success','net_forward_m','final_lateral_m','mean_abs_heading_error_deg','world_velocity_rmse_mps'])
+                    for i in range(n):
+                        count=max(float(steps[i]),1.); writer.writerow([i,int(steps[i]),int(first_fall[i]),int(reached_horizon[i]),int(success[i]),float(fwd[i])*env.step_dt,float(fwd[i])/count,(float(err[i])/count)**.5,float(height[i])/count,float(lean[i])/count,int(directional_success[i]),float(direction.progress[i]),float(direction.lateral[i]),float(torch.rad2deg(direction.abs_heading_sum[i]/count)),float((direction.world_error_sum[i]/count).sqrt())])
+                (case/'summary.json').write_text(json.dumps(result,indent=2)); rows.append(result); print('[EVAL]',result,flush=True)
+            finally: env.close()
+    with (out/'summary.csv').open('w',newline='') as f:
+        writer=csv.DictWriter(f,fieldnames=list(rows[0])); writer.writeheader(); writer.writerows(rows)
+    print('[DONE]',out,flush=True)
+
+if __name__=='__main__': main()
