@@ -1,0 +1,19 @@
+# PPO training and evaluation in wind (MuJoCo Playground / MJX). Linux or WSL2, Python 3.10-3.12.
+# An NVIDIA GPU is needed for training; evaluation and videos also run on CPU (JAX_PLATFORMS=cpu).
+# Written against MuJoCo Playground 0.1.0 (the git commit below); it does not run on Playground 1.x.
+# Exact versions used: requirements-rl-lock.txt
+jax[cuda12]==0.6.2
+mujoco==3.4.0
+mujoco-mjx==3.4.0
+brax==0.14.1
+flax==0.10.7
+orbax-checkpoint==0.11.39
+playground @ git+https://github.com/google-deepmind/mujoco_playground.git@cc75043305f90906653ce1b9ecccb47ee3aac89a
+ml_collections==1.1.0
+mediapy==1.2.7
+imageio-ffmpeg==0.8.1   # ffmpeg binary for videos (no system ffmpeg needed)
+tensorboardX==2.6.5
+numpy<2.3
+pandas
+matplotlib
+pillow

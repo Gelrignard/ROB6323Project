@@ -1,0 +1,13 @@
+# Baseline experiments (CPU MuJoCo, Unitree's pretrained policy). Tested with Python 3.12.
+# Exact versions: requirements-lock.txt
+mujoco==4.0.1
+numpy>=2.2
+pandas>=2.2
+matplotlib>=3.9
+pyyaml>=6.0
+torch>=2.4          # CPU build is enough; only runs Unitree's motion.pt
+# report and video scripts only
+reportlab>=4.0
+pillow>=10.0
+imageio>=2.34
+imageio-ffmpeg>=0.5
