@@ -14,7 +14,13 @@ to upstream.
 
 ## Run wind-aware goal steering
 
-The active controller estimates a horizontal torso force from observed robot motion and the preceding joint command. It tests six possible forces when planning each step toward the 10 m goal. From the repository root with the project Python environment active, run a walk or select a wind-speed scale for the seed-7 benchmark.
+For continuous walking in a uniform side wind, the crosswind recovery controller aims 10 m ahead of the current pelvis along the original walking line. This command reproduces the seed-7 wind ramp followed by 10 s at 18 m/s.
+
+```powershell
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 18 --final-hold-s 10
+```
+
+For the fixed 10 m goal demo, the controller estimates a horizontal torso force from observed robot motion and the preceding joint command. It tests six possible forces when planning each step. From the repository root with the project Python environment active, run a walk or select a wind-speed scale for the seed-7 benchmark.
 
 ```powershell
 python -m mpc --video

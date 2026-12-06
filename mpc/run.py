@@ -23,7 +23,7 @@ from sim_env.wind_fields import WindFieldConfig, make_wind_field
 from .observation import RobotObservation
 
 
-CASES = ("calm", "random", "tornado")
+CASES = ("calm", "random", "tornado", "side_wind")
 DEFAULT_GOAL_RADIUS = .10
 MPC_DIR = Path(__file__).resolve().parent
 DEFAULT_CONTROLLER = MPC_DIR / "configs" / "g1_steering_force.json"
@@ -232,7 +232,13 @@ def run_case(args, scenario):
         config.update(goal_offset=offset.tolist(), goal_radius=radius)
         floor_bounds = _goal_floor_bounds(offset, radius)
     native_calm = scenario == "calm"
-    wind_cfg = WindFieldConfig(kind="tornado" if scenario == "tornado" else "calm")
+    if scenario == "side_wind":
+        speed = getattr(args, "side_wind_mps", None)
+        if speed is None or not np.isfinite(speed) or speed < 0:
+            raise ValueError("side_wind requires a finite nonnegative --side-wind-mps")
+        wind_cfg = WindFieldConfig(kind="uniform", velocity_mps=(0., speed, 0.))
+    else:
+        wind_cfg = WindFieldConfig(kind="tornado" if scenario == "tornado" else "calm")
     field = None if native_calm else make_wind_field(wind_cfg)
     env = G1PhysicsEnv(wind_scale=0. if native_calm else args.wind_scale if scenario == "tornado" else 1.,
                        drag_model="none" if native_calm else "surface", wind_field=field, record_wind_history=True,
@@ -274,6 +280,7 @@ def main(argv=None):
     parser.add_argument("--controller-config", type=Path, default=DEFAULT_CONTROLLER,
                         help="DIALController configuration JSON (default g1_steering_force.json)")
     parser.add_argument("--wind-scale", type=float, default=.25, help="tornado wind speed multiplier (default %(default)s)")
+    parser.add_argument("--side-wind-mps", type=float, help="steady uniform wind speed along world +Y, for --cases side_wind")
     parser.add_argument("--disturbance-strength", type=float, default=.2, help="fraction of 150N/20Nm/30Nm event peaks")
     parser.add_argument("--surface-patches", type=int, default=4096)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT,
@@ -282,6 +289,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not np.isfinite(args.duration) or args.duration <= 0:
         parser.error("duration must be finite and positive")
+    if "side_wind" in args.cases and (args.side_wind_mps is None or not np.isfinite(args.side_wind_mps)
+                                      or args.side_wind_mps < 0):
+        parser.error("--cases side_wind requires a finite nonnegative --side-wind-mps")
     try:
         _goal_options({}, args.goal_offset, args.goal_radius)
     except ValueError as error:

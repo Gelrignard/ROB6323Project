@@ -66,6 +66,13 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("0.20", default_tile_label(moderate))
         self.assertIn("1.00", default_tile_label(large))
 
+    def test_uniform_side_wind_label_uses_recorded_speed(self):
+        for speed in (0., 12.5, 18.):
+            with self.subTest(speed=speed):
+                summary = {"scenario": "side_wind", "drag_model": "surface",
+                           "wind_field": {"kind": "uniform", "velocity_mps": [0., speed, 0.]}}
+                self.assertEqual(exposure_label(summary), f"Uniform side wind {speed:g} m/s along world +Y")
+
     def test_native_and_historical_still_air_runs_have_distinct_exposures(self):
         native = {"scenario": "calm", "drag_model": "none", "disturbances": {
             "config": {"enabled": False}, "events": []}}

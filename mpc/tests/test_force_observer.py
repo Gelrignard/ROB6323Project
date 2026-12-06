@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 
 import mujoco
@@ -74,6 +75,25 @@ class ForceObserverTests(unittest.TestCase):
         np.testing.assert_allclose(requested.center_N, 0., atol=1e-5)
         with self.assertRaisesRegex(ValueError, "one complete control interval"):
             obs.update(current, clipped, current)
+
+    def test_upper_force_forecast_follows_observed_direction_and_preserves_other_five(self):
+        initial = self.observer.estimate
+        for center in (np.array([4., 9.]), np.array([-6., -3.])):
+            estimate = replace(initial, center_N=center, radius_N=1.75)
+            regular = estimate.hypotheses(upper_gain=1.)
+            forecasts = estimate.hypotheses(upper_gain=1.8)
+            extended = int(np.argmax((regular - center) @ center))
+            mask = np.arange(6) != extended
+            self.assertEqual(forecasts.shape, (6, 2))
+            np.testing.assert_array_equal(forecasts[mask], regular[mask])
+            expected = center * (1.8 + estimate.radius_N / np.linalg.norm(center))
+            np.testing.assert_allclose(forecasts[extended], expected, atol=1e-12)
+            np.testing.assert_array_equal(estimate.hypotheses(zero_center=True, upper_gain=1.8),
+                                          estimate.hypotheses(zero_center=True))
+        np.testing.assert_array_equal(initial.hypotheses(upper_gain=2.), initial.hypotheses())
+        for gain in (.9, np.nan, np.inf):
+            with self.subTest(gain=gain), self.assertRaises(ValueError):
+                initial.hypotheses(upper_gain=gain)
 
     def test_unobservable_axis_broadens_ring_and_large_estimate_is_bounded(self):
         observer = self.observer

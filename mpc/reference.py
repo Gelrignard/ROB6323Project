@@ -167,6 +167,7 @@ class _Step:
     hold: bool
     com_correction: np.ndarray
     prior_cop: np.ndarray
+    lateral_lean_m: float = 0.
 
 
 class GoalSteeringReference:
@@ -188,6 +189,10 @@ class GoalSteeringReference:
         goal_offset=(1.0, 0.0),
         goal_radius=0.1,
         max_turn_per_step=0.12,
+        step_width_m=None,
+        lateral_recovery_gain=0.,
+        max_lateral_step_adjustment_m=.10,
+        force_lean_gain=0.,
         **kwargs,
     ):
         if config is not None and kwargs:
@@ -205,6 +210,17 @@ class GoalSteeringReference:
             raise ValueError("max_turn_per_step must be in (0, pi]")
         self.goal_radius = float(goal_radius)
         self.max_turn_per_step = float(max_turn_per_step)
+        # Change touchdowns only. Startup uses the same measured home geometry.
+        self.step_width_m = self.profile.step_width if step_width_m is None else float(step_width_m)
+        self.lateral_recovery_gain = float(lateral_recovery_gain)
+        self.max_lateral_step_adjustment_m = float(max_lateral_step_adjustment_m)
+        self.force_lean_gain = float(force_lean_gain)
+        if not 2 * self.profile.sole_half_width <= self.step_width_m <= .45:
+            raise ValueError("step_width_m must fit between one sole width and 0.45 m")
+        if not all(np.isfinite(x) and x >= 0 for x in (self.lateral_recovery_gain,
+                    self.max_lateral_step_adjustment_m, self.force_lean_gain)):
+            raise ValueError("Lateral recovery gains and step adjustment must be finite and nonnegative")
+        self._omega = math.sqrt(self.gait.config.gravity / self.gait.config.com_height)
         self._end = self.config.duration + self.config.preview_padding
         self._ik = G1Replay(com_height=self.gait.config.com_height)
         # The compiled sole sites initially inherit the body's rotation.
@@ -227,6 +243,7 @@ class GoalSteeringReference:
         self._observed_event = -1
         self._first_observation = True
         self._start_anchor = None
+        self._force_xy = np.zeros(2)
         self._pelvis_offset = self.initial_qpos[:2] - self.gait.initial_feet[:, :2].mean(axis=0)
         self.goal_xy = self.initial_qpos[:2] + self._goal_offset
         self._ik._variables = self._ik_seed.copy()
@@ -269,6 +286,8 @@ class GoalSteeringReference:
             # Preserve the bounded straight-gait sway relative to the two feet.
             offset = template["com_ref"][[0, 2]] - template["feet"][:, :2].mean(axis=0)
             offset[0] *= step.stride_ratio
+            if step.lateral_lean_m:
+                offset[1] += step.lateral_lean_m
             com = feet[:, :2].mean(axis=0) + _rotate(offset, yaw)
         com += (1.0 - _smooth(phase)) * step.com_correction
         return com, feet, foot_yaw, yaw, planted, cop
@@ -284,7 +303,7 @@ class GoalSteeringReference:
             cop = sole_xy.mean(axis=0)
         return com, feet, np.full(2, yaw), yaw, np.ones(2, dtype=bool), cop
 
-    def _append_step(self, measured=None):
+    def _append_step(self, measured=None, pelvis_velocity_xy=None):
         index = len(self._steps)
         start = self._start(index)
         if index:
@@ -312,7 +331,25 @@ class GoalSteeringReference:
             heading += np.clip(_angle(aim - yaw), -limit, limit)
             stride = min(self.gait.step_length, distance) * max(0.0, np.cos(_angle(bearing - heading)))
         stance = index % 2
-        width = self.profile.step_width * (-1 if stance == 0 else 1)
+        side = -1 if stance == 0 else 1
+        width = self.step_width_m
+        lean = 0.
+        if not hold and (self.lateral_recovery_gain or self.force_lean_gain):
+            lateral = np.array([-np.sin(heading), np.cos(heading)])
+            # Under a steady horizontal push, the LIP capture location shifts
+            # downwind by F/(m*omega^2), or the equilibrium CoM shifts upwind
+            # by the same amount for fixed feet.
+            push_offset = (self._force_xy @ lateral) / (self.profile.mass * self._omega**2)
+            if self.lateral_recovery_gain and pelvis_velocity_xy is not None:
+                nominal_velocity = self.gait.sample(start)["com_ref"][3]
+                excess_velocity = pelvis_velocity_xy @ lateral - nominal_velocity
+                correction = self.lateral_recovery_gain * (excess_velocity / self._omega + push_offset)
+                correction = np.clip(correction, -self.max_lateral_step_adjustment_m,
+                                      self.max_lateral_step_adjustment_m)
+                width = np.clip(width + side * correction, 2 * self.profile.sole_half_width, .45)
+            # Bound the lean target to half the nominal stance width.
+            lean = float(np.clip(-self.force_lean_gain * push_offset, -.5 * width, .5 * width))
+        width *= side
         landing = starts[stance] + _rotate([stride, width], heading)
         step = _Step(
             starts.copy(),
@@ -324,12 +361,14 @@ class GoalSteeringReference:
             hold,
             np.zeros(2),
             cop.copy(),
+            lean,
         )
         raw_com = self._targets(step, index, start)[0]
         step.com_correction = last_com - raw_com
         self._steps.append(step)
 
-    def update(self, time, actual_pelvis_xy, actual_yaw, actual_feet_xy):
+    def update(self, time, actual_pelvis_xy, actual_yaw, actual_feet_xy, *,
+               pelvis_velocity_xy=(0., 0.), inferred_force_xy=(0., 0.)):
         xy = np.asarray(actual_pelvis_xy, dtype=float)
         feet = np.asarray(actual_feet_xy, dtype=float)
         if (
@@ -361,10 +400,14 @@ class GoalSteeringReference:
         index = self._event(time)
         if index <= self._observed_event:
             return
+        velocity, force = np.asarray(pelvis_velocity_xy, dtype=float), np.asarray(inferred_force_xy, dtype=float)
+        if velocity.shape != (2,) or force.shape != (2,) or not np.isfinite([velocity, force]).all():
+            raise ValueError("Expected finite world XY pelvis velocity and inferred force")
         while len(self._steps) < index:
             self._append_step()
         del self._steps[index:]
-        self._append_step((xy, float(actual_yaw), feet))
+        self._force_xy = force.copy()
+        self._append_step((xy, float(actual_yaw), feet), velocity)
         self._observed_event = index
         self._cache = {t: row for t, row in self._cache.items() if self._event(t) < index}
 
@@ -450,6 +493,10 @@ class GoalSteeringReference:
             "goal_xy_m": self.goal_xy.tolist(),
             "goal_radius_m": self.goal_radius,
             "max_turn_per_step_rad": self.max_turn_per_step,
+            "step_width_m": self.step_width_m,
+            "lateral_recovery_gain": self.lateral_recovery_gain,
+            "max_lateral_step_adjustment_m": self.max_lateral_step_adjustment_m,
+            "force_lean_gain": self.force_lean_gain,
             "speed_mps": self.config.speed,
             "step_duration_s": self.config.step_duration,
             "com_height_m": self.gait.config.com_height,

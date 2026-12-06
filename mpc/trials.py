@@ -73,10 +73,15 @@ def _read_completed(case_dir, request):
     return case_dir, json.loads((case_dir / "summary.json").read_text(encoding="utf-8"))
 
 
-def run_trial(scenario, scale, seed, settings, output_root, *, controller_overrides=None):
+def run_trial(scenario, scale, seed, settings, output_root, *, controller_overrides=None, side_wind_mps=None):
     """Run a single physical episode or reuse a matching, completed recording."""
-    if scenario not in ("calm", "tornado") or not math.isfinite(scale) or scale < 0:
-        raise ValueError("Expected a calm or tornado scenario and a finite nonnegative wind scale")
+    if scenario not in ("calm", "tornado", "side_wind") or not math.isfinite(scale) or scale < 0:
+        raise ValueError("Expected a supported wind scenario and a finite nonnegative wind scale")
+    if scenario == "side_wind":
+        if scale != 1 or side_wind_mps is None or not math.isfinite(side_wind_mps) or side_wind_mps < 0:
+            raise ValueError("Uniform side wind requires scale 1 and a finite nonnegative speed in m/s")
+    elif side_wind_mps is not None:
+        raise ValueError("side_wind_mps applies only to the side_wind scenario")
     if scenario == "calm" and scale != 0:
         raise ValueError("The native no-wind condition requires scale zero")
     if not isinstance(seed, (int, np.integer)) or seed < 0:
@@ -89,6 +94,8 @@ def run_trial(scenario, scale, seed, settings, output_root, *, controller_overri
     request = {**settings, "controller_config": config, "scenario": scenario, "wind_scale": float(scale),
                "seed": int(seed), "source_sha256": _source_digest(), "mujoco_version": mujoco.__version__,
                "numpy_version": np.__version__}
+    if side_wind_mps is not None:
+        request["side_wind_mps"] = float(side_wind_mps)
     if case_dir.exists():
         return _read_completed(case_dir, request)
     root.mkdir(parents=True, exist_ok=True)
@@ -97,7 +104,7 @@ def run_trial(scenario, scale, seed, settings, output_root, *, controller_overri
         config_copy = Path(tmp) / "controller.json"
         config_copy.write_text(json.dumps(config), encoding="utf-8")
         options = dict(settings, controller_config=str(config_copy), wind_scale=float(scale), seed=int(seed),
-                       output=tmp, video=False, disturbance_strength=0.)
+                       output=tmp, video=False, disturbance_strength=0., side_wind_mps=side_wind_mps)
         run_case(SimpleNamespace(**options), scenario)
         staged = Path(tmp) / scenario
         (staged / "experiment_trial.json").write_text(json.dumps(request, indent=2, allow_nan=False),

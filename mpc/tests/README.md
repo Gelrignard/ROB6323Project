@@ -7,8 +7,38 @@ Run these commands from the repository root with the project dependencies instal
 | Project G1 baseline port | [g1_demo.json](configs/g1_demo.json) | Precomputed straight walking reference, zero external force in rollouts |
 | Legacy goal steering | [g1_steering.json](configs/g1_steering.json) | Recomputes the next foot placement toward the goal, zero external force in rollouts |
 | Active wind-aware goal steering | [g1_steering_force.json](../configs/g1_steering_force.json) | Same steering rule, six horizontal torso pushes centered on an estimate from robot motion |
+| Crosswind recovery | [g1_crosswind_recovery.json](../configs/g1_crosswind_recovery.json) | Adjusts touchdown width using lateral motion and inferred push. Scores forward progress, foot placement and balance during drift. |
 
-The upstream paper's humanoid example uses the Unitree H1. All three G1 controllers above were implemented for this project. See the [algorithm provenance](../UPSTREAM.md) and [walking method](../../docs/dial_mpc.md).
+The upstream paper's humanoid example uses the Unitree H1. The G1 controllers above were implemented for this project. See the [algorithm provenance](../UPSTREAM.md) and [walking method](../../docs/dial_mpc.md).
+
+## Find the first fall as side wind increases
+
+The default for this test is the crosswind recovery preset. At every 20 ms update, the target is `(p+10, 0)` for current pelvis position `(p, q)`. World +X is forward and task `y=0` is the line through the initial pelvis parallel to +X. Uniform wind along world +Y starts at zero for 2 s, then increases by 2 m/s every 1.30 s. All presets experience the same wind schedule regardless of their cadence. The trial ends at the first physical failure or after the 40 m/s stage. The output identifies the last stage completed upright and the highest completed stage with net forward progress and a recorded landing from each foot. The stage table reports signed forward and sideways displacement separately.
+
+```powershell
+python -m mpc.tests.rising_side_wind
+python -m mpc.tests.rising_side_wind --controller-config mpc/configs/g1_steering_force.json
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 18 --final-hold-s 10
+```
+
+To reproduce the target comparisons, use `--lookahead-m` with 2, 5 or 10. The default `--straight-line` keeps the target on the starting line. With `--follow-pelvis`, the target moves sideways with the robot to `(p+d, q)` for lookahead `d`. The 10 and 15 m/s gait checks used the earlier `(p+2, q)` target.
+
+```powershell
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 10 --final-hold-s 6.5 --lookahead-m 2 --follow-pelvis
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 15 --final-hold-s 6.5 --lookahead-m 2 --follow-pelvis
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 18 --final-hold-s 10 --lookahead-m 2 --straight-line
+python -m mpc.tests.rising_side_wind --seed 7 --cap-mps 18 --final-hold-s 10 --lookahead-m 5 --follow-pelvis
+```
+
+## Test a fixed wind speed over a 10 m walk
+
+The active force-observed controller walks toward a point 10 m ahead along world +X. A spatially uniform, steady wind blows along world +Y from the first physics step. The speed argument is the ambient air speed in m/s. Surface drag remains active even at 0 m/s, so the moving robot still experiences drag in still air. The controller estimates the horizontal load from its motion. Only the simulated environment receives the prescribed wind speed.
+
+```powershell
+python -m mpc.tests.side_wind --speeds 0 2 4 6 --seed 7
+```
+
+A run passes when the robot enters the 0.10 m goal disk upright and stays on its feet inside the test area through 65 s. The report lists every outcome, the highest tested passing speed for the selected seed, and the next higher tested failure if available. Reusing the same settings reuses completed recordings. Raw cases go under `outputs/dial_mpc/side_wind/speed_<v>_mps/seed_<seed>/side_wind/` and the JSON summary for each speed selection goes under `outputs/dial_mpc/side_wind/reports/`.
 
 ## Run the two reference controllers
 

@@ -41,7 +41,7 @@ def default_tile_label(summary):
 
 
 def exposure_label(summary):
-    """Distinguish native MuJoCo from historical still-air drag recordings."""
+    """Describe the aerodynamic or injected loads recorded for a comparison tile."""
     disturbance = summary.get("disturbances") or {}
     config = disturbance.get("config") or {}
     injection_enabled = bool(config.get("enabled") or disturbance.get("events"))
@@ -50,6 +50,9 @@ def exposure_label(summary):
                 "Native MuJoCo; no drag or injected loads")
     if summary["scenario"] == "tornado":
         return f"Vortex wind speed scale {summary['wind_scale']:.2f}"
+    if summary["scenario"] == "side_wind":
+        speed = summary["wind_field"]["velocity_mps"][1]
+        return f"Uniform side wind {speed:g} m/s along world +Y"
     if summary["scenario"] == "random":
         strength = disturbance.get("strength", 0.)
         return (f"Caps: {strength * config.get('link_force_max_n', 0.):g} N force; "

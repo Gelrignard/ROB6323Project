@@ -1,10 +1,20 @@
 # DIAL-MPC walking on the Unitree G1
 
-The active controller uses online goal steering and a motion-based force observer. Every 20 ms it receives robot time, generalized position and generalized velocity. It evaluates 16 perturbed leg-command sequences plus the incumbent over a 0.40 s horizon. For each sequence it simulates the same six possible horizontal forces acting at the torso. The forces form a hexagon around the estimate inferred from recent observed motion and executed joint commands. The evaluation simulator applies distributed aerodynamic loads over the moving robot and keeps its wind field private.
+The fixed-goal controller uses online goal steering and a motion-based force observer. Every 20 ms it receives robot time, generalized position and generalized velocity. It evaluates 16 perturbed leg-command sequences plus the incumbent over a 0.40 s horizon. For each sequence it simulates the same six possible horizontal forces acting at the torso. The forces form a hexagon around the estimate inferred from recent observed motion and executed joint commands. The evaluation simulator applies distributed aerodynamic loads over the moving robot and keeps its wind field private.
 
 DIAL averages the six costs per candidate, computes the weighted update and applies the first command of the final plan. It performs two refinements per ordinary update and four at startup. This takes 204 optimization rollouts per ordinary update, plus six checks of the final weighted plan. CPU simulation waits for planning at each update.
 
-## Run the active controller
+## Crosswind recovery
+
+The [crosswind preset](../mpc/configs/g1_crosswind_recovery.json) gives the swing foot a nominal lateral separation of 0.28 m at touchdown. When a new step starts, the reference adjusts its landing point using the observed lateral pelvis velocity and the estimated horizontal force. An upwind shift of the center-of-mass reference helps the walker oppose the push. The stance foot stays planted in the reference. Actual contact and slip result from the simulated dynamics.
+
+The optimizer draws 40 new leg-command sequences per refinement and also evaluates its incumbent. Each of the 41 candidates sees the same six inferred pushes. The tuned objective penalizes forward speeds below 0.055 m/s over a preview containing swing, leaves lateral travel free, and scores upright posture, height, and foot placement relative to the center of mass. A predicted drop in pelvis height or excessive tilt increases cost before the physical fall threshold. The nominal gait uses 0.48 s footsteps, and the 0.40 s planning horizon is unchanged.
+
+For continuous walking, the crosswind runner updates the target to `(p+10, 0)` every 20 ms. Here `p` is the current pelvis position along world +X, and `y=0` is the line through the initial pelvis parallel to +X. The target keeps advancing as the robot walks. A sideways drift turns the requested heading back toward the starting line. To reproduce the 18 m/s hold and compare other target rules, see the [uniform crosswind check](../mpc/tests/README.md#find-the-first-fall-as-side-wind-increases).
+
+The shared [wind sweep](../experiments/wind_sweep/run.py) supplies its own `(p+2, q)` target for the current MPC, including when it loads the crosswind recovery preset.
+
+## Run the fixed-goal controller
 
 ```powershell
 python -m mpc --video

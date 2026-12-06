@@ -19,11 +19,24 @@ class ForceEstimate:
     weighted_velocity_rms: float | None
     weakest_sensitivity_per_N: float | None
 
-    def hypotheses(self, zero_center=False):
-        """Six equally weighted radial probes in world XY with opposite pairs."""
+    def hypotheses(self, zero_center=False, upper_gain=1.):
+        """Six equal-weight forecasts; optionally extend one along the inferred push."""
+        if not np.isfinite(upper_gain) or upper_gain < 1.:
+            raise ValueError("force_upper_gain must be finite and at least one")
         unit = np.array([[1., 0.], [.5, np.sqrt(.75)], [-.5, np.sqrt(.75)]])
-        offsets = self.radius_N * np.concatenate((unit, -unit))
-        return offsets if zero_center else offsets + self.center_N
+        directions = np.concatenate((unit, -unit))
+        offsets = self.radius_N * directions
+        if zero_center:
+            return offsets
+        forces = offsets + self.center_N
+        magnitude = np.linalg.norm(self.center_N)
+        if upper_gain > 1. and magnitude > 0.:
+            direction = self.center_N / magnitude
+            # Keep the other five grid points around the fitted center. The
+            # upper forecast acts along the push, including radial uncertainty.
+            index = np.argmax(directions @ direction)
+            forces[index] = (upper_gain * magnitude + self.radius_N) * direction
+        return forces
 
     def diagnostics(self):
         return dict(center_xy_N=self.center_N.tolist(), unconstrained_center_xy_N=self.unconstrained_N.tolist(),
