@@ -1,0 +1,16 @@
+{
+  "method": "sac_dial_command",
+  "wind_mps": 0.0,
+  "episode": "7",
+  "status": "passed",
+  "elapsed_s": 10.0,
+  "reason": "",
+  "forward_progress_m": 4.974463723647021,
+  "foot_landings": [
+    37,
+    42
+  ],
+  "controller": "SAC + feedback + DIAL command correction",
+  "video_error": null,
+  "video_frames": 500
+}

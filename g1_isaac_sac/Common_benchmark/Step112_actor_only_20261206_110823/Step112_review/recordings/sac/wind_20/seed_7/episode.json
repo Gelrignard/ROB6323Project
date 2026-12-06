@@ -1,0 +1,16 @@
+{
+  "method": "sac",
+  "wind_mps": 20.0,
+  "episode": "7",
+  "status": "passed",
+  "elapsed_s": 10.0,
+  "reason": "",
+  "forward_progress_m": 2.363847358882116,
+  "foot_landings": [
+    36,
+    39
+  ],
+  "controller": "actor_only",
+  "video_error": null,
+  "video_frames": 500
+}
