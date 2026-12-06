@@ -1,0 +1,185 @@
+{
+  "mesh_sha256": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+  "static_archive_sha256": "35299c4b0619a45a4b735fcafa9b1adcd8032ad66d96330a0c6ff225f45795de",
+  "source_triangles": 394788,
+  "duplicates_removed": 18,
+  "source_bounds": [
+    [
+      -0.06704995802252355,
+      -0.25958055094933824,
+      -0.0024907442285103387
+    ],
+    [
+      0.16899515110687457,
+      0.2595905522345351,
+      1.2841573302325724
+    ]
+  ],
+  "note": "Original geometry provenance retained; record describes the separate 6 mm screening exterior. Reconstructed from 2 mm STL, not a CAD surface. Reference base areas are from original robot mesh, not from the 2 mm STL.",
+  "records": [
+    {
+      "pitch_m": 0.006,
+      "shape": [
+        48,
+        95,
+        223
+      ],
+      "triangles": 103496,
+      "watertight": true,
+      "winding_consistent": true,
+      "volume_m3": 0.018924681107873962,
+      "components": 1,
+      "bounds": [
+        [
+          -0.0697384923696518,
+          -0.26144665479660034,
+          -0.0036019948311150074
+        ],
+        [
+          0.17040251195430756,
+          0.261446088552475,
+          1.2874549627304077
+        ]
+      ],
+      "base_areas_m2": [
+        0.25452625,
+        0.28243124999999997,
+        0.13685675,
+        0.2824375,
+        0.25452375,
+        0.28243874999999996,
+        0.136844,
+        0.2824435
+      ],
+      "proxy_areas_m2": [
+        0.26518925,
+        0.2903345,
+        0.1455765,
+        0.29025375,
+        0.26518925,
+        0.2903345,
+        0.1455765,
+        0.29025375
+      ],
+      "relative_area_error": [
+        0.041893517859159735,
+        0.02798291619641957,
+        0.0637144313305702,
+        0.027674264217747213,
+        0.04190375161453508,
+        0.0279556186960892,
+        0.06381353950483759,
+        0.027652433141495347
+      ],
+      "sha256": "15b37260cb52b73052eb2f379c1f371924f26e3f558c26f6a40c02b5f7d8e2c9",
+      "file": "g1_standing_6mm_closed.stl",
+      "reference_original_exterior_sha256": "198dfba1dd819a5c0046f798484719a65f7ba84160f9fd176fa0e83dc846eff0",
+      "bounds_m": [
+        [
+          -0.0697384923696518,
+          -0.26144665479660034,
+          -0.0036019948311150074
+        ],
+        [
+          0.17040251195430756,
+          0.261446088552475,
+          1.2874549627304077
+        ]
+      ],
+      "remesh_audit": {
+        "path": "/mnt/data/g1_remesh_closed_6mm.stl",
+        "sha256": "15b37260cb52b73052eb2f379c1f371924f26e3f558c26f6a40c02b5f7d8e2c9",
+        "triangles": 103496,
+        "vertices": 51438,
+        "watertight": true,
+        "winding_consistent": true,
+        "connected_components": 1,
+        "euler": -310,
+        "volume_m3": 0.018924681107873962,
+        "edge_min_m": 0.002144166863238041,
+        "edge_median_m": 0.005750790965458442,
+        "min_face_area_m2": 2.2753914892719295e-06,
+        "projected_areas_m2": [
+          0.26518925,
+          0.2903345,
+          0.1455765,
+          0.29025375,
+          0.26518925,
+          0.2903345,
+          0.1455765,
+          0.29025375
+        ],
+        "bounds_m": [
+          [
+            -0.0697384923696518,
+            -0.26144665479660034,
+            -0.0036019948311150074
+          ],
+          [
+            0.17040251195430756,
+            0.261446088552475,
+            1.2874549627304077
+          ]
+        ],
+        "area_change_vs_2mm": [
+          0.006223700336559945,
+          -0.00224922591575627,
+          0.02220997307137318,
+          -0.0025627191799297844,
+          0.006223700336559945,
+          -0.00224922591575627,
+          0.02220997307137318,
+          -0.0025627191799297844
+        ],
+        "volume_change_vs_2mm": 0.0673104414566974,
+        "nearest_vertex_distance_new_to_old_m": [
+          0.0011926851158981365,
+          0.0028006925559112433,
+          0.008079594222380148
+        ],
+        "nearest_vertex_distance_old_to_new_m": [
+          0.002733034758362279,
+          0.009441769362425238,
+          0.027658159226057043
+        ]
+      }
+    }
+  ],
+  "scope": "6 mm voxel re-reconstruction, one closing pass and five Taubin smoothing passes, screening geometry; original 2 mm source retained separately",
+  "source_2mm_exterior": {
+    "path": "/mnt/data/step101_alt/g1_standing_2mm.stl",
+    "sha256": "198dfba1dd819a5c0046f798484719a65f7ba84160f9fd176fa0e83dc846eff0",
+    "triangles": 1181346,
+    "vertices": 590175,
+    "watertight": true,
+    "winding_consistent": true,
+    "connected_components": 1,
+    "euler": -498,
+    "volume_m3": 0.01773118707809603,
+    "edge_min_m": 9.960398058336021e-07,
+    "edge_median_m": 0.0020080375614608056,
+    "min_face_area_m2": 5.070044195171158e-13,
+    "projected_areas_m2": [
+      0.263549,
+      0.290989,
+      0.1424135,
+      0.29099949999999997,
+      0.263549,
+      0.290989,
+      0.1424135,
+      0.29099949999999997
+    ],
+    "bounds_m": [
+      [
+        -0.06813753396272659,
+        -0.26100000739097595,
+        -0.0030000004917383194
+      ],
+      [
+        0.16898871958255768,
+        0.26099997758865356,
+        1.2850000858306885
+      ]
+    ]
+  }
+}

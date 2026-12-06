@@ -1,0 +1,73 @@
+{
+  "scope": "mesh diagnosis only; no solver; same geometry and settings except snap switch",
+  "trials": [
+    {
+      "name": "L4_castellated",
+      "level": 4,
+      "snap": false,
+      "returncode": 0,
+      "completed": true,
+      "cells": 119445,
+      "regions": 1,
+      "failed_checks": 1,
+      "concave_cells": 3337,
+      "underdetermined_cells": 0,
+      "bad_edges": 0,
+      "max_skewness": 0.3333333333,
+      "min_determinant": 0.125,
+      "mesh_gate_pass": false,
+      "status": "checked"
+    },
+    {
+      "name": "L4_snapped",
+      "level": 4,
+      "snap": true,
+      "returncode": 0,
+      "completed": true,
+      "cells": 119445,
+      "regions": 1,
+      "failed_checks": 2,
+      "concave_cells": 3485,
+      "underdetermined_cells": 1,
+      "bad_edges": 0,
+      "max_skewness": 3.633711971,
+      "min_determinant": 7.868785723e-06,
+      "mesh_gate_pass": false,
+      "status": "checked"
+    },
+    {
+      "name": "L5_castellated",
+      "level": 5,
+      "snap": false,
+      "returncode": 0,
+      "completed": true,
+      "cells": 213527,
+      "regions": 1,
+      "failed_checks": 1,
+      "concave_cells": 10301,
+      "underdetermined_cells": 0,
+      "bad_edges": 0,
+      "max_skewness": 0.3333333333,
+      "min_determinant": 0.125,
+      "mesh_gate_pass": false,
+      "status": "checked"
+    },
+    {
+      "name": "L5_snapped",
+      "level": 5,
+      "snap": true,
+      "returncode": 0,
+      "completed": true,
+      "cells": 213527,
+      "regions": 1,
+      "failed_checks": 2,
+      "concave_cells": 10783,
+      "underdetermined_cells": 36,
+      "bad_edges": 0,
+      "max_skewness": 3.95216172,
+      "min_determinant": 2.679684278e-06,
+      "mesh_gate_pass": false,
+      "status": "checked"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "scope": "mesh only; no CFD solve",
+  "pass": false,
+  "surface_sha256": "15263f0f3a3195d65ea900560fd87984cfbb7bceaaed8166804418ffe63e2be6",
+  "expected_robot_triangles": 1181346,
+  "mesher": "Gmsh fixed discrete STL surface; Delaunay tetrahedra",
+  "domain": [
+    [
+      -6,
+      -4,
+      -4
+    ],
+    [
+      12,
+      4,
+      5
+    ]
+  ],
+  "patch_face_counts": {
+    "robot": 1181346,
+    "sides": 22840,
+    "inlet": 2692,
+    "outlet": 2692
+  },
+  "bad_edges": 0,
+  "status": "failed",
+  "error": "Independent mesh quality gate failed; do not solve"
+}
