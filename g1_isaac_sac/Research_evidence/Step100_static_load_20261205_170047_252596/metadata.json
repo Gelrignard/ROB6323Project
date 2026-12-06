@@ -1,0 +1,181 @@
+{
+  "note": "Static model ablation, not calibrated CFD or experiment. Moment origin is ground beneath pelvis. Heading denotes flow-to direction; wind-from is opposite relative to +X. Uniform 20 m/s; actual 5/40 tests on cardinal headings only.",
+  "source_sha": "d5da70434cf4a40610f5a28c425fcd4387743f08b8f016cd55c23b4cbb63f8a0",
+  "geometry_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "archive": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "fixture": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "wake_impl": "14bc0a4fb801aa5afae2d938216f50facc768b665cf3fbd01b62f4e9ce6da287",
+    "gpu_impl": "af31b33d0224f64bbe3ee924f32f5726a9b12603ab149f7de1813e369441f477",
+    "ray_impl": "8cc0f768f819877ca2e75b9e00b2762b16e51b8098b8a72979ff09ce805e29d2",
+    "reduced_impl": "79505e5dcc33cee4842f2149a600f9944a45c2317624a52104125d8b910ae568",
+    "paired_impl": "e29b299d769da5d2f200c2680e14aa3328803acda92cb416f0313b64fb49f762",
+    "wake_json": "c2672b91ffa6bce6a7d50e45ae2c2389b5582b05800fdb8de3c77a8dfb2004ef",
+    "adaptive_json": "d7adaf0b526858300a35cac34555ce8f2fb87ba590da38457f4e4c70b1d1d5ba"
+  },
+  "xml_sha": "9d437f146e00837413927aacee9452dcb5dd60932d36cf83882c4ba94fc98878",
+  "capture_sha": "620b39bda32b145f5846099f16adc70158951ed6472abc91d6626205dea0f426",
+  "checks": [
+    {
+      "pose": "nominal_standing",
+      "heading": 0,
+      "adaptive_force_relative": 0.006600729523823975,
+      "adaptive_com_moment_relative": 0.030907743096578656,
+      "force_scaling_rel_5": 1.321128709784974e-06,
+      "moment_scaling_rel_5": 1.0793707040109467e-06,
+      "force_scaling_rel_40": 1.003473388503115e-06,
+      "moment_scaling_rel_40": 1.7307676930410096e-06
+    },
+    {
+      "pose": "nominal_standing",
+      "heading": 90,
+      "adaptive_force_relative": 0.011361645640084284,
+      "adaptive_com_moment_relative": 0.020524674228484797,
+      "force_scaling_rel_5": 1.3003040096599476e-06,
+      "moment_scaling_rel_5": 4.6978997243793893e-07,
+      "force_scaling_rel_40": 1.7350757328662851e-06,
+      "moment_scaling_rel_40": 1.1493848148109666e-06
+    },
+    {
+      "pose": "nominal_standing",
+      "heading": 180,
+      "adaptive_force_relative": 0.007841366426988306,
+      "adaptive_com_moment_relative": 0.021647106889492056,
+      "force_scaling_rel_5": 9.997803019829374e-07,
+      "moment_scaling_rel_5": 1.1707385499191053e-06,
+      "force_scaling_rel_40": 9.691174368609174e-07,
+      "moment_scaling_rel_40": 6.805186576571948e-07
+    },
+    {
+      "pose": "nominal_standing",
+      "heading": 270,
+      "adaptive_force_relative": 0.010029144356402512,
+      "adaptive_com_moment_relative": 0.01924837671769853,
+      "force_scaling_rel_5": 1.0933401943405522e-06,
+      "moment_scaling_rel_5": 5.485427623106597e-07,
+      "force_scaling_rel_40": 1.3901075542209434e-06,
+      "moment_scaling_rel_40": 3.0993067040014177e-07
+    },
+    {
+      "pose": "gait_step200_env0",
+      "heading": 0,
+      "adaptive_force_relative": 0.00811493961003827,
+      "adaptive_com_moment_relative": 0.027874612941372393,
+      "force_scaling_rel_5": 2.380335116232289e-06,
+      "moment_scaling_rel_5": 2.456310601098487e-06,
+      "force_scaling_rel_40": 1.439788481300823e-06,
+      "moment_scaling_rel_40": 1.6183636210337821e-06
+    },
+    {
+      "pose": "gait_step200_env0",
+      "heading": 90,
+      "adaptive_force_relative": 0.010570698069970645,
+      "adaptive_com_moment_relative": 0.014141724161813099,
+      "force_scaling_rel_5": 2.5085958126033387e-06,
+      "moment_scaling_rel_5": 6.046973484183176e-07,
+      "force_scaling_rel_40": 2.0703480880676265e-06,
+      "moment_scaling_rel_40": 1.3495453730468982e-06
+    },
+    {
+      "pose": "gait_step200_env0",
+      "heading": 180,
+      "adaptive_force_relative": 0.008578058011964856,
+      "adaptive_com_moment_relative": 0.023181315054367102,
+      "force_scaling_rel_5": 1.4541639754822627e-06,
+      "moment_scaling_rel_5": 1.0751212639062052e-06,
+      "force_scaling_rel_40": 1.0975255053446039e-06,
+      "moment_scaling_rel_40": 5.736065463802442e-07
+    },
+    {
+      "pose": "gait_step200_env0",
+      "heading": 270,
+      "adaptive_force_relative": 0.010983272339127973,
+      "adaptive_com_moment_relative": 0.02023891231755538,
+      "force_scaling_rel_5": 9.883322812743553e-07,
+      "moment_scaling_rel_5": 1.3330242872563813e-06,
+      "force_scaling_rel_40": 1.2903380148173137e-06,
+      "moment_scaling_rel_40": 8.910435410594947e-07
+    },
+    {
+      "pose": "gait_step500_env0",
+      "heading": 0,
+      "adaptive_force_relative": 0.007994875531146096,
+      "adaptive_com_moment_relative": 0.028812443934864974,
+      "force_scaling_rel_5": 1.2987524873068433e-06,
+      "moment_scaling_rel_5": 1.3465442921490457e-06,
+      "force_scaling_rel_40": 1.5166634366059203e-06,
+      "moment_scaling_rel_40": 1.9336694059074858e-06
+    },
+    {
+      "pose": "gait_step500_env0",
+      "heading": 90,
+      "adaptive_force_relative": 0.010705073173936987,
+      "adaptive_com_moment_relative": 0.020841822406364476,
+      "force_scaling_rel_5": 3.3515706734089336e-06,
+      "moment_scaling_rel_5": 8.464809507307916e-07,
+      "force_scaling_rel_40": 2.3379981402688816e-06,
+      "moment_scaling_rel_40": 1.6627017130169889e-06
+    },
+    {
+      "pose": "gait_step500_env0",
+      "heading": 180,
+      "adaptive_force_relative": 0.00776853515536814,
+      "adaptive_com_moment_relative": 0.018168384982163853,
+      "force_scaling_rel_5": 1.570523855137469e-06,
+      "moment_scaling_rel_5": 1.6669244867754715e-06,
+      "force_scaling_rel_40": 2.0195047857018403e-06,
+      "moment_scaling_rel_40": 1.407938113146841e-06
+    },
+    {
+      "pose": "gait_step500_env0",
+      "heading": 270,
+      "adaptive_force_relative": 0.009299395246552728,
+      "adaptive_com_moment_relative": 0.02123163617266861,
+      "force_scaling_rel_5": 8.903007744008475e-07,
+      "moment_scaling_rel_5": 8.396671878614744e-07,
+      "force_scaling_rel_40": 1.5732908898781598e-06,
+      "moment_scaling_rel_40": 5.757125850791968e-07
+    },
+    {
+      "pose": "gait_step700_env0",
+      "heading": 0,
+      "adaptive_force_relative": 0.007583824544957229,
+      "adaptive_com_moment_relative": 0.027840151887175965,
+      "force_scaling_rel_5": 3.5606261775912407e-06,
+      "moment_scaling_rel_5": 2.5070769325019236e-06,
+      "force_scaling_rel_40": 3.7427773581560034e-06,
+      "moment_scaling_rel_40": 1.6582025103702869e-06
+    },
+    {
+      "pose": "gait_step700_env0",
+      "heading": 90,
+      "adaptive_force_relative": 0.011183247399045922,
+      "adaptive_com_moment_relative": 0.015681106243111483,
+      "force_scaling_rel_5": 2.707882343945856e-06,
+      "moment_scaling_rel_5": 1.2223641018634195e-06,
+      "force_scaling_rel_40": 2.658330330056774e-06,
+      "moment_scaling_rel_40": 8.902613389364974e-07
+    },
+    {
+      "pose": "gait_step700_env0",
+      "heading": 180,
+      "adaptive_force_relative": 0.008767328073719148,
+      "adaptive_com_moment_relative": 0.02614320681710352,
+      "force_scaling_rel_5": 1.877271020717353e-06,
+      "moment_scaling_rel_5": 1.1199126287901294e-06,
+      "force_scaling_rel_40": 1.438531349528802e-06,
+      "moment_scaling_rel_40": 9.426944074328215e-07
+    },
+    {
+      "pose": "gait_step700_env0",
+      "heading": 270,
+      "adaptive_force_relative": 0.00926800700491433,
+      "adaptive_com_moment_relative": 0.01873233893696128,
+      "force_scaling_rel_5": 1.3757634493578817e-06,
+      "moment_scaling_rel_5": 9.999501223197768e-07,
+      "force_scaling_rel_40": 1.5135909029735064e-06,
+      "moment_scaling_rel_40": 1.3612008440466748e-06
+    }
+  ],
+  "rows": 480
+}

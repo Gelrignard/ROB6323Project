@@ -1,0 +1,102 @@
+{
+  "roots": {
+    "project": "/home/bao-do/isaac/g1_wind_sac_14dof",
+    "scripts": "/home/bao-do/Downloads/G1script",
+    "downloads_files": "/home/bao-do/Downloads",
+    "home_evidence": "/home/bao-do"
+  },
+  "scope_breakdown": {
+    "home_evidence": {
+      "TOTAL": {
+        "files": 1,
+        "logical_bytes": 17004579
+      },
+      "archive": {
+        "files": 1,
+        "logical_bytes": 17004579
+      }
+    },
+    "project": {
+      "TOTAL": {
+        "files": 7922,
+        "logical_bytes": 9779120913
+      },
+      "other": {
+        "files": 120,
+        "logical_bytes": 1906815
+      },
+      "records_and_source": {
+        "files": 4153,
+        "logical_bytes": 665883712
+      },
+      "video": {
+        "files": 192,
+        "logical_bytes": 376784584
+      },
+      "raw_evidence": {
+        "files": 61,
+        "logical_bytes": 3307391584
+      },
+      "archive": {
+        "files": 21,
+        "logical_bytes": 40502270
+      },
+      "dependency": {
+        "files": 9,
+        "logical_bytes": 91081044
+      },
+      "cache": {
+        "files": 29,
+        "logical_bytes": 1632074
+      },
+      "assets_and_documents": {
+        "files": 2890,
+        "logical_bytes": 2161802394
+      },
+      "repository_or_environment": {
+        "files": 54,
+        "logical_bytes": 508325423
+      },
+      "checkpoint": {
+        "files": 393,
+        "logical_bytes": 2623811013
+      }
+    },
+    "scripts": {
+      "TOTAL": {
+        "files": 47,
+        "logical_bytes": 3270903
+      },
+      "other": {
+        "files": 3,
+        "logical_bytes": 1975
+      },
+      "records_and_source": {
+        "files": 34,
+        "logical_bytes": 1154601
+      },
+      "cache": {
+        "files": 9,
+        "logical_bytes": 597633
+      },
+      "raw_evidence": {
+        "files": 1,
+        "logical_bytes": 1516694
+      }
+    }
+  },
+  "file_count": 7970,
+  "logical_bytes": 9799396395,
+  "allocated_unique_bytes": 9817550848,
+  "free_bytes": {
+    "project": 1699861037056,
+    "scripts": 1699861037056,
+    "downloads_files": 1699861037056,
+    "home_evidence": 1699861037056
+  },
+  "pin_counts": {
+    "match": 38
+  },
+  "scan_errors": [],
+  "note": "Read-only inventory. No file contents in ZIP. Hash equality does not authorize removing distinct paths. Missing/mismatched dependencies require review. Archive size is not reclaimable disk space without off-drive storage."
+}
