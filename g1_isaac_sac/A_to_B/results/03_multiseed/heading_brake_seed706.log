@@ -1,0 +1,196 @@
+Warp 1.16.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 5090 Laptop GPU" (23 GiB, sm_120, mempool enabled)
+   Kernel cache:
+     /home/bao-do/.cache/warp/1.16.0
+{
+  "checkpoint_sha256": "42a6a885ad1c459939157a5ce076197ca9be46e6beaef9e198e7508ff47e42f5",
+  "actor_sha256": "be828c08bbc8ada73a59590637477fdd09350d306fb90b918584c0b1d4cf8995",
+  "xml_sha256": "9d437f146e00837413927aacee9452dcb5dd60932d36cf83882c4ba94fc98878",
+  "actor_parity_max_abs": 2.3208558559417725e-06,
+  "mujoco_version": "3.11.0",
+  "duration_limit_s": 40.0,
+  "seed": 706,
+  "noise": false,
+  "friction": 0.6,
+  "physics_dt": 0.002,
+  "control_dt": 0.02,
+  "controlled_joints": [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint"
+  ],
+  "mass_kg": 33.341142000000005,
+  "start": [
+    0.0,
+    0.0
+  ],
+  "goal": [
+    8.0,
+    0.0
+  ],
+  "path": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      8.0,
+      0.0
+    ]
+  ],
+  "planned_length_m": 8.0,
+  "obstacles": [],
+  "clearance_m": 0.65,
+  "goal_radius_m": 0.35,
+  "target_speed_mps": 0.5,
+  "min_target_wind_mps": 8.0,
+  "max_reference_wind_mps": 25.0,
+  "wind_targets": [
+    {
+      "time_s": 2.0,
+      "speed_mps": 8.329782814984839,
+      "heading_deg": 333.18169480145275
+    },
+    {
+      "time_s": 5.0,
+      "speed_mps": 8.918642666691815,
+      "heading_deg": 11.720961232250481
+    },
+    {
+      "time_s": 8.0,
+      "speed_mps": 8.350325974633831,
+      "heading_deg": 9.396058007707234
+    },
+    {
+      "time_s": 11.0,
+      "speed_mps": 17.84248348103533,
+      "heading_deg": 335.3061826587366
+    },
+    {
+      "time_s": 14.0,
+      "speed_mps": 22.251875016182836,
+      "heading_deg": 136.09691764143446
+    },
+    {
+      "time_s": 17.0,
+      "speed_mps": 13.38776351084887,
+      "heading_deg": 261.0724860231762
+    },
+    {
+      "time_s": 20.0,
+      "speed_mps": 11.240198218919943,
+      "heading_deg": 168.4965983274165
+    },
+    {
+      "time_s": 23.0,
+      "speed_mps": 11.23105536435622,
+      "heading_deg": 287.72025856932794
+    },
+    {
+      "time_s": 26.0,
+      "speed_mps": 20.791140321613987,
+      "heading_deg": 78.69879982878491
+    },
+    {
+      "time_s": 29.0,
+      "speed_mps": 21.49479756047728,
+      "heading_deg": 303.2713013438505
+    },
+    {
+      "time_s": 32.0,
+      "speed_mps": 11.877250070720327,
+      "heading_deg": 178.2217078170298
+    },
+    {
+      "time_s": 35.0,
+      "speed_mps": 10.585717756895365,
+      "heading_deg": 215.33045387041275
+    },
+    {
+      "time_s": 38.0,
+      "speed_mps": 11.394397887170495,
+      "heading_deg": 25.92552893811981
+    }
+  ],
+  "wind_period_s": 3.0,
+  "aerodynamics": "Step79 mesh wake with Step117 sample-private FP64 reduction, 500 Hz, 30 robot bodies only",
+  "aero_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "archive": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "fixture": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "wake_impl": "14bc0a4fb801aa5afae2d938216f50facc768b665cf3fbd01b62f4e9ce6da287",
+    "gpu_impl": "af31b33d0224f64bbe3ee924f32f5726a9b12603ab149f7de1813e369441f477",
+    "ray_impl": "8cc0f768f819877ca2e75b9e00b2762b16e51b8098b8a72979ff09ce805e29d2",
+    "reduced_impl": "79505e5dcc33cee4842f2149a600f9944a45c2317624a52104125d8b910ae568",
+    "paired_impl": "e29b299d769da5d2f200c2680e14aa3328803acda92cb416f0313b64fb49f762",
+    "wake_json": "c2672b91ffa6bce6a7d50e45ae2c2389b5582b05800fdb8de3c77a8dfb2004ef",
+    "adaptive_json": "d7adaf0b526858300a35cac34555ce8f2fb87ba590da38457f4e4c70b1d1d5ba",
+    "sample_kernel": "7c8e068f2ee6fc03a32c8598fb6dcdc85042f70373e69c71e0887f199ff0ade3",
+    "ordered_crosswind_source": "a66f7f3a274e39c370503ba40fbfec63a576f2540b865285faa1128f96063594"
+  },
+  "note": "Known static map, not sensor-based navigation; obstacle flow wakes not modeled; turning commands are exploratory; fall at pelvis height below 0.45m or body tilt >=60deg; stop at first fall or arrival; no auto reset.",
+  "controller": "Frozen pure-SAC actor with conventional mapped waypoint command feedback; no PPO teacher or MPC",
+  "source_sha256": "11cbf6382d38558753b257c9b09e7ae83e5485540eec67e956b61bab1fc5963c",
+  "prior_navigation_source_sha256": "e49837c19a670e391c81c9678228b2de3e3b5a86966ae5c50764f8d6a6a3821e",
+  "navigation_mode": "heading_brake",
+  "navigation_parameters": {
+    "lookahead_m": 0.65,
+    "terminal_cap_gain_per_s": 0.4,
+    "arrival_requires_stop": false
+  },
+  "wind_model": "Step97 uniform time-varying reference flow; calm first 2 s; filtered targets and OU perturbations; capped at max wind",
+  "fall_definition": "pelvis below 0.45 m or body tilt >=60 deg",
+  "success_definition": "goal within 0.35m before timeout, no fall and no robot-obstacle contact"
+}
+OUTPUT /home/bao-do/isaac/g1_wind_sac_14dof/Sim2Sim/SAC_AB_multiseed_20261206_155605/heading_brake_seed706
+Module live_wake_impl de28001 load on device 'cuda:0' took 0.52 ms  (cached)
+Module step117_sample_kernel 67f78a9 load on device 'cuda:0' took 0.85 ms  (cached)
+t=1.00s xy=(0.46,-0.24) goal=7.55m wind=0.00m/s waypoint=1/1
+t=2.00s xy=(1.07,-0.38) goal=6.94m wind=0.00m/s waypoint=1/1
+t=3.00s xy=(1.67,-0.41) goal=6.35m wind=7.77m/s waypoint=1/1
+t=4.00s xy=(2.24,-0.39) goal=5.77m wind=7.63m/s waypoint=1/1
+t=5.00s xy=(2.79,-0.38) goal=5.23m wind=9.16m/s waypoint=1/1
+t=6.00s xy=(3.30,-0.37) goal=4.72m wind=7.46m/s waypoint=1/1
+t=7.00s xy=(3.82,-0.34) goal=4.20m wind=6.58m/s waypoint=1/1
+t=8.00s xy=(4.34,-0.31) goal=3.68m wind=8.09m/s waypoint=1/1
+t=9.00s xy=(4.86,-0.32) goal=3.16m wind=8.28m/s waypoint=1/1
+t=10.00s xy=(5.37,-0.30) goal=2.65m wind=7.27m/s waypoint=1/1
+t=11.00s xy=(5.88,-0.28) goal=2.14m wind=8.07m/s waypoint=1/1
+t=12.00s xy=(6.39,-0.28) goal=1.63m wind=13.47m/s waypoint=1/1
+t=13.00s xy=(6.90,-0.24) goal=1.13m wind=16.55m/s waypoint=1/1
+t=14.00s xy=(7.42,-0.23) goal=0.62m wind=21.33m/s waypoint=1/1
+t=15.00s xy=(7.65,-0.04) goal=0.35m wind=15.81m/s waypoint=1/1
+GOAL REACHED 15.020000000001685
+{
+  "goal_reached": true,
+  "arrival_time_s": 15.020000000001685,
+  "fall_time_s": null,
+  "first_obstacle_contact_s": null,
+  "obstacle_contact_control_steps": 0,
+  "success": true,
+  "simulated_seconds": 15.020000000001685,
+  "final_goal_distance_m": 0.3488215765685247,
+  "travel_distance_m": 7.918146623086449,
+  "peak_reference_wind_mps": 21.331650084821433,
+  "video_frames": 0,
+  "runtime_error": null,
+  "video_error": null,
+  "minimum_goal_distance_m": 0.3488215765685247,
+  "minimum_pelvis_height_m": 0.7369079549612825,
+  "maximum_body_tilt_deg": 14.193651582722861
+}
+OUTPUT: /home/bao-do/isaac/g1_wind_sac_14dof/Sim2Sim/SAC_AB_multiseed_20261206_155605/heading_brake_seed706
