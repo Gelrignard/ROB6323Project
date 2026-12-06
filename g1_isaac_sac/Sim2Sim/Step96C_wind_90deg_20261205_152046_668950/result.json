@@ -1,0 +1,17 @@
+{
+  "fall_time_s": 7.379999999999409,
+  "simulated_seconds": 9.379999999999802,
+  "completed_without_fall": false,
+  "runtime_error": null,
+  "video_error": null,
+  "video_frames": 469,
+  "forward_m": 3.573352204756764,
+  "lateral_m": 0.9056795988340942,
+  "mean_world_vx_mps": 0.48550981042890806,
+  "world_velocity_rmse_mps": 0.3508895142690673,
+  "minimum_pelvis_m": 0.46172675332166163,
+  "peak_reference_mps": 70.0,
+  "peak_net_force_n": 164.3291334277774,
+  "failure_nominal_mps": 53.6,
+  "failure_actual_mps": 57.63614338507988
+}
