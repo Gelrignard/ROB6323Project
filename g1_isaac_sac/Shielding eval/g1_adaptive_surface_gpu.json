@@ -1,0 +1,674 @@
+{
+  "note": "Step 64.1: select fixed link-specific sample budgets from training rows only.\nReuse validated FP32 pressure/visibility and CPU exact mesh wake. No SAC edits.\nNo scoring of the previously viewed test split. Validation is a development gate.\n",
+  "script_sha256": "0b6747682f2a8c231a81cd3a50208330df3022375360f2af8b8f2ad34184b477",
+  "metadata_sha256": "f8e8ae95b2fa39e59fd357d9fd3d342b05f2f2623f3ad08fec3a8c58e8c25b76",
+  "dataset_sha256": "24128b3eaa8ee8b2bfad3ec4711b148954029cdcb98b828870a1ac9c9388d78d",
+  "source_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "mesh": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "wake": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "capture": "2ce3ba646feb4e33e2ececd1c35248206df5e812a2084f5b116377b34ee5d40b"
+  },
+  "body_order": [
+    "pelvis",
+    "left_hip_pitch_link",
+    "left_hip_roll_link",
+    "left_hip_yaw_link",
+    "left_knee_link",
+    "left_ankle_pitch_link",
+    "left_ankle_roll_link",
+    "right_hip_pitch_link",
+    "right_hip_roll_link",
+    "right_hip_yaw_link",
+    "right_knee_link",
+    "right_ankle_pitch_link",
+    "right_ankle_roll_link",
+    "waist_yaw_link",
+    "waist_roll_link",
+    "torso_link",
+    "left_shoulder_pitch_link",
+    "left_shoulder_roll_link",
+    "left_shoulder_yaw_link",
+    "left_elbow_link",
+    "left_wrist_roll_link",
+    "left_wrist_pitch_link",
+    "left_wrist_yaw_link",
+    "right_shoulder_pitch_link",
+    "right_shoulder_roll_link",
+    "right_shoulder_yaw_link",
+    "right_elbow_link",
+    "right_wrist_roll_link",
+    "right_wrist_pitch_link",
+    "right_wrist_yaw_link"
+  ],
+  "budgets": [
+    [
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      4096,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024
+    ],
+    [
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      16384,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096
+    ],
+    [
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      32768,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192
+    ],
+    [
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      65536,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384
+    ]
+  ],
+  "selector_selftest": [
+    3,
+    1,
+    0
+  ],
+  "analytical": {
+    "1024": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.266596498078435e-05,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 4.0311261146693646e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.6263339559404113e-19,
+      "spin_torque_relative": 0.012821144637295502,
+      "spin_power_w": -0.12346859687365819,
+      "reversal_jump_n": 2.4777766446378935e-07,
+      "pass": true
+    },
+    "4096": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 1.3236861439509974e-05,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 3.077241208875918e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.7279964696987903e-19,
+      "spin_torque_relative": 0.0018091583601016115,
+      "spin_power_w": -0.12231851996906783,
+      "reversal_jump_n": 2.4506471545792253e-07,
+      "pass": true
+    },
+    "8192": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 7.767293492212779e-06,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.0643154362089718e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 6.100312031002701e-20,
+      "spin_torque_relative": 0.0006729890469067144,
+      "spin_power_w": -0.12257881942229788,
+      "reversal_jump_n": 2.45268744001518e-07,
+      "pass": true
+    },
+    "16384": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.896728136370243e-07,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.7243558515641733e-06,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.6316503565142487e-19,
+      "spin_torque_relative": 0.0004485533339711969,
+      "spin_power_w": -0.12245125540449883,
+      "reversal_jump_n": 2.448796799225968e-07,
+      "pass": true
+    },
+    "32768": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.0813709934409106e-07,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.1303011612799794e-06,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 2.074246302564923e-19,
+      "spin_torque_relative": 0.0004758823667239425,
+      "spin_power_w": -0.12248407626844322,
+      "reversal_jump_n": 2.449426999890722e-07,
+      "pass": true
+    },
+    "65536": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 8.730066605426554e-08,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 7.914721956122865e-08,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 2.3750379836183265e-20,
+      "spin_torque_relative": 0.0002288682583352728,
+      "spin_power_w": -0.12247770700909688,
+      "reversal_jump_n": 2.4494766941872565e-07,
+      "pass": true
+    }
+  },
+  "cpu_replay": {
+    "count": 2,
+    "pass_count": 2,
+    "mean_relative": [
+      1.6660730225146574e-06,
+      2.0701208262762067e-06,
+      2.7238556256449882e-06,
+      1.118541566487185e-06
+    ],
+    "p95_relative": [
+      2.6017627912847967e-06,
+      3.1447027522432462e-06,
+      4.1167655520202455e-06,
+      1.217649589189562e-06
+    ],
+    "max_relative": [
+      2.7057283211481456e-06,
+      3.264100744017362e-06,
+      4.271533321617496e-06,
+      1.2286615917120482e-06
+    ],
+    "max_absolute": [
+      6.0236940139156294e-05,
+      5.567803184719609e-05,
+      3.311407984794859e-05,
+      1.2923494525450348e-07
+    ],
+    "calm_count": 1,
+    "calm_pass_count": 1,
+    "calm_max_power_w": -0.07382034066528165
+  },
+  "cpu_replay_ids": [
+    0,
+    1
+  ],
+  "gpu_executed": true,
+  "development_margin": 0.04,
+  "acceptance_threshold": 0.05,
+  "warp_version": "1.16.0",
+  "train_full_replay": {
+    "count": 768,
+    "pass_count": 768,
+    "mean_relative": [
+      2.6564966890893635e-07,
+      3.15068991955392e-07,
+      9.713358389567096e-07,
+      1.2045139233341203e-06
+    ],
+    "p95_relative": [
+      6.229188448962709e-07,
+      7.589875920970566e-07,
+      1.7841636267362317e-06,
+      2.5237067296741614e-06
+    ],
+    "max_relative": [
+      1.6376912245680918e-06,
+      2.3058663371811223e-06,
+      4.9287509403596e-06,
+      5.970537284963419e-06
+    ],
+    "max_absolute": [
+      9.76253438299413e-05,
+      9.3867360899241e-05,
+      0.00010407821947275582,
+      3.125842806432243e-06
+    ],
+    "calm_count": 96,
+    "calm_pass_count": 96,
+    "calm_max_power_w": -0.00724265714706659
+  },
+  "train_selected": {
+    "count": 768,
+    "pass_count": 768,
+    "mean_relative": [
+      0.002726824441939601,
+      0.0026079711601792338,
+      0.009841756704392749,
+      0.020557747211895155
+    ],
+    "p95_relative": [
+      0.005109378089429855,
+      0.005271715149251713,
+      0.013147822130723585,
+      0.029525758180829805
+    ],
+    "max_relative": [
+      0.008566111651044137,
+      0.008066969448409086,
+      0.024272690812788576,
+      0.03480922269964647
+    ],
+    "max_absolute": [
+      0.45456449867887855,
+      0.35780823289614216,
+      0.3233361330098122,
+      0.01611395999937228
+    ],
+    "calm_count": 96,
+    "calm_pass_count": 96,
+    "calm_max_power_w": -0.007245611023946348
+  },
+  "train_bound_max": [
+    0.023330814425047353,
+    0.020786796160850364,
+    0.024272690812788576,
+    0.03480922269964647
+  ],
+  "selection_history": [
+    {
+      "link": 14,
+      "level": 0,
+      "samples": 525312,
+      "bound_max": 0.00033565905652076537
+    },
+    {
+      "link": 20,
+      "level": 0,
+      "samples": 509952,
+      "bound_max": 0.0013910693021424545
+    },
+    {
+      "link": 11,
+      "level": 0,
+      "samples": 494592,
+      "bound_max": 0.0016029172322990853
+    },
+    {
+      "link": 5,
+      "level": 0,
+      "samples": 479232,
+      "bound_max": 0.0020258882006270436
+    },
+    {
+      "link": 27,
+      "level": 0,
+      "samples": 463872,
+      "bound_max": 0.0028072838767486757
+    },
+    {
+      "link": 21,
+      "level": 0,
+      "samples": 448512,
+      "bound_max": 0.004631539164048578
+    },
+    {
+      "link": 26,
+      "level": 0,
+      "samples": 433152,
+      "bound_max": 0.005285184524870216
+    },
+    {
+      "link": 19,
+      "level": 0,
+      "samples": 417792,
+      "bound_max": 0.00605267415667222
+    },
+    {
+      "link": 13,
+      "level": 0,
+      "samples": 402432,
+      "bound_max": 0.006658426492543497
+    },
+    {
+      "link": 7,
+      "level": 0,
+      "samples": 387072,
+      "bound_max": 0.007393698073416897
+    },
+    {
+      "link": 28,
+      "level": 0,
+      "samples": 371712,
+      "bound_max": 0.007868731888155655
+    },
+    {
+      "link": 16,
+      "level": 0,
+      "samples": 356352,
+      "bound_max": 0.008714616812418481
+    },
+    {
+      "link": 23,
+      "level": 0,
+      "samples": 340992,
+      "bound_max": 0.009342628149011262
+    },
+    {
+      "link": 1,
+      "level": 0,
+      "samples": 325632,
+      "bound_max": 0.0101125944355136
+    },
+    {
+      "link": 25,
+      "level": 0,
+      "samples": 310272,
+      "bound_max": 0.014547622363560199
+    },
+    {
+      "link": 2,
+      "level": 0,
+      "samples": 294912,
+      "bound_max": 0.017282253268656993
+    },
+    {
+      "link": 24,
+      "level": 0,
+      "samples": 279552,
+      "bound_max": 0.02169675804607954
+    },
+    {
+      "link": 8,
+      "level": 0,
+      "samples": 264192,
+      "bound_max": 0.025672991862403377
+    },
+    {
+      "link": 18,
+      "level": 0,
+      "samples": 248832,
+      "bound_max": 0.029943508313790553
+    },
+    {
+      "link": 22,
+      "level": 0,
+      "samples": 233472,
+      "bound_max": 0.031883283505914066
+    },
+    {
+      "link": 29,
+      "level": 1,
+      "samples": 221184,
+      "bound_max": 0.03188464676923449
+    },
+    {
+      "link": 17,
+      "level": 1,
+      "samples": 208896,
+      "bound_max": 0.031889753079631974
+    },
+    {
+      "link": 12,
+      "level": 1,
+      "samples": 196608,
+      "bound_max": 0.03190836962723862
+    },
+    {
+      "link": 6,
+      "level": 1,
+      "samples": 184320,
+      "bound_max": 0.03193777281726288
+    },
+    {
+      "link": 3,
+      "level": 1,
+      "samples": 172032,
+      "bound_max": 0.03211449530365337
+    },
+    {
+      "link": 9,
+      "level": 1,
+      "samples": 159744,
+      "bound_max": 0.03264964557953287
+    },
+    {
+      "link": 0,
+      "level": 1,
+      "samples": 147456,
+      "bound_max": 0.03369373024354361
+    },
+    {
+      "link": 10,
+      "level": 2,
+      "samples": 139264,
+      "bound_max": 0.03480922269964647
+    }
+  ],
+  "selected_budgets": {
+    "pelvis": 4096,
+    "left_hip_pitch_link": 1024,
+    "left_hip_roll_link": 1024,
+    "left_hip_yaw_link": 4096,
+    "left_knee_link": 16384,
+    "left_ankle_pitch_link": 1024,
+    "left_ankle_roll_link": 4096,
+    "right_hip_pitch_link": 1024,
+    "right_hip_roll_link": 1024,
+    "right_hip_yaw_link": 4096,
+    "right_knee_link": 8192,
+    "right_ankle_pitch_link": 1024,
+    "right_ankle_roll_link": 4096,
+    "waist_yaw_link": 1024,
+    "waist_roll_link": 1024,
+    "torso_link": 65536,
+    "left_shoulder_pitch_link": 1024,
+    "left_shoulder_roll_link": 4096,
+    "left_shoulder_yaw_link": 1024,
+    "left_elbow_link": 1024,
+    "left_wrist_roll_link": 1024,
+    "left_wrist_pitch_link": 1024,
+    "left_wrist_yaw_link": 1024,
+    "right_shoulder_pitch_link": 1024,
+    "right_shoulder_roll_link": 1024,
+    "right_shoulder_yaw_link": 1024,
+    "right_elbow_link": 1024,
+    "right_wrist_roll_link": 1024,
+    "right_wrist_pitch_link": 1024,
+    "right_wrist_yaw_link": 4096
+  },
+  "samples_total": 139264,
+  "validation": {
+    "count": 256,
+    "pass_count": 256,
+    "mean_relative": [
+      0.0026633334668226018,
+      0.0024992154905113563,
+      0.010015440640546186,
+      0.020278160230507082
+    ],
+    "p95_relative": [
+      0.005030603067681855,
+      0.00435589489459084,
+      0.01333679032423643,
+      0.029292703242025653
+    ],
+    "max_relative": [
+      0.00669166041106875,
+      0.0074312991443275115,
+      0.01730569338501126,
+      0.03413293634204094
+    ],
+    "max_absolute": [
+      0.36514809397024517,
+      0.27881302436862626,
+      0.29881126975589306,
+      0.01490492033679384
+    ],
+    "calm_count": 32,
+    "calm_pass_count": 32,
+    "calm_max_power_w": -0.01896978235161213
+  },
+  "validation_full_replay": {
+    "count": 256,
+    "pass_count": 256,
+    "mean_relative": [
+      2.5382404295504715e-07,
+      2.8682940923220816e-07,
+      9.288148414092601e-07,
+      1.1049136260207801e-06
+    ],
+    "p95_relative": [
+      5.695361958445556e-07,
+      6.810306299763854e-07,
+      1.6714235095464811e-06,
+      2.1970917819416176e-06
+    ],
+    "max_relative": [
+      1.271282905759292e-06,
+      1.619310245149485e-06,
+      3.581827953348439e-06,
+      3.2116526822099814e-06
+    ],
+    "max_absolute": [
+      9.094690817003481e-05,
+      7.696738326457617e-05,
+      7.498783844425567e-05,
+      1.1802990530305908e-06
+    ],
+    "calm_count": 32,
+    "calm_pass_count": 32,
+    "calm_max_power_w": -0.018881082700468756
+  },
+  "calibration_wake_s": 66.6355386960131,
+  "calibration_kernel_s": [
+    0.10349032896920107,
+    0.27943969500483945,
+    0.48667054797988385,
+    0.9634448230281123
+  ],
+  "validation_wake_s": 22.56700669197744,
+  "validation_kernel_s": [
+    0.304109516000608,
+    0.10935602498648223
+  ],
+  "mixed_replay_max_relative": 1.2082288499308476e-06,
+  "benchmark": [
+    {
+      "batch": 1,
+      "cpu_wake_s": 0.08605878600064898,
+      "full_median_s": 0.0013453790015773848,
+      "adaptive_median_s": 0.0005527300018002279
+    },
+    {
+      "batch": 4,
+      "cpu_wake_s": 0.34206206499948166,
+      "full_median_s": 0.004836561995034572,
+      "adaptive_median_s": 0.001709782998659648
+    },
+    {
+      "batch": 8,
+      "cpu_wake_s": 0.6962726830024621,
+      "full_median_s": 0.01039493899588706,
+      "adaptive_median_s": 0.0033823609992396086
+    },
+    {
+      "batch": 16,
+      "cpu_wake_s": 1.3865004440012854,
+      "full_median_s": 0.019944380997912958,
+      "adaptive_median_s": 0.006526202996610664
+    }
+  ],
+  "npz_sha256": "684963d91afded51e05d98a4f6d24eafed54a0e5ccef986e09b477b42770e625",
+  "development_pass": true,
+  "training_approved": false,
+  "elapsed_s": 119.05342651099636
+}

@@ -1,0 +1,607 @@
+{
+  "note": "Step 64.2: GPU mesh wake with frozen adaptive sampling.\nReuse validated FP32 pressure/visibility and GPU full triangle raster. No SAC edits.\nNo scoring of the previously viewed test split. Validation is a development gate.\n",
+  "script_sha256": "14bc0a4fb801aa5afae2d938216f50facc768b665cf3fbd01b62f4e9ce6da287",
+  "metadata_sha256": "f8e8ae95b2fa39e59fd357d9fd3d342b05f2f2623f3ad08fec3a8c58e8c25b76",
+  "dataset_sha256": "24128b3eaa8ee8b2bfad3ec4711b148954029cdcb98b828870a1ac9c9388d78d",
+  "source_hashes": {
+    "helper": "92d1e3a9bd46fb98782249cd58d82c5b5a6aea5f1c66640487e1ce139376cf3b",
+    "mesh": "acb7f94bc776e93a7a28758593b56e61f9d955457726b906d906e88dcfb51c24",
+    "wake": "44db8c2981bf2780e058a96df69644d512c6b3f2b63a1bd2c1d53c015802a8cf",
+    "capture": "2ce3ba646feb4e33e2ececd1c35248206df5e812a2084f5b116377b34ee5d40b"
+  },
+  "body_order": [
+    "pelvis",
+    "left_hip_pitch_link",
+    "left_hip_roll_link",
+    "left_hip_yaw_link",
+    "left_knee_link",
+    "left_ankle_pitch_link",
+    "left_ankle_roll_link",
+    "right_hip_pitch_link",
+    "right_hip_roll_link",
+    "right_hip_yaw_link",
+    "right_knee_link",
+    "right_ankle_pitch_link",
+    "right_ankle_roll_link",
+    "waist_yaw_link",
+    "waist_roll_link",
+    "torso_link",
+    "left_shoulder_pitch_link",
+    "left_shoulder_roll_link",
+    "left_shoulder_yaw_link",
+    "left_elbow_link",
+    "left_wrist_roll_link",
+    "left_wrist_pitch_link",
+    "left_wrist_yaw_link",
+    "right_shoulder_pitch_link",
+    "right_shoulder_roll_link",
+    "right_shoulder_yaw_link",
+    "right_elbow_link",
+    "right_wrist_roll_link",
+    "right_wrist_pitch_link",
+    "right_wrist_yaw_link"
+  ],
+  "budgets": [
+    [
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      4096,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024,
+      1024
+    ],
+    [
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      16384,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096,
+      4096
+    ],
+    [
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      32768,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192,
+      8192
+    ],
+    [
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      65536,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384,
+      16384
+    ]
+  ],
+  "selector_selftest": [
+    3,
+    1,
+    0
+  ],
+  "analytical": {
+    "1024": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.266596498078435e-05,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 4.0311261146693646e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.6263339559404113e-19,
+      "spin_torque_relative": 0.012821144637295502,
+      "spin_power_w": -0.12346859687365819,
+      "reversal_jump_n": 2.4777766446378935e-07,
+      "pass": true
+    },
+    "4096": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 1.3236861439509974e-05,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 3.077241208875918e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.7279964696987903e-19,
+      "spin_torque_relative": 0.0018091583601016115,
+      "spin_power_w": -0.12231851996906783,
+      "reversal_jump_n": 2.4506471545792253e-07,
+      "pass": true
+    },
+    "8192": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 7.767293492212779e-06,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.0643154362089718e-05,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 6.100312031002701e-20,
+      "spin_torque_relative": 0.0006729890469067144,
+      "spin_power_w": -0.12257881942229788,
+      "reversal_jump_n": 2.45268744001518e-07,
+      "pass": true
+    },
+    "16384": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.896728136370243e-07,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.7243558515641733e-06,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 1.6316503565142487e-19,
+      "spin_torque_relative": 0.0004485533339711969,
+      "spin_power_w": -0.12245125540449883,
+      "reversal_jump_n": 2.448796799225968e-07,
+      "pass": true
+    },
+    "32768": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 2.0813709934409106e-07,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 1.1303011612799794e-06,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 2.074246302564923e-19,
+      "spin_torque_relative": 0.0004758823667239425,
+      "spin_power_w": -0.12248407626844322,
+      "reversal_jump_n": 2.449426999890722e-07,
+      "pass": true
+    },
+    "65536": {
+      "plate_force_relative": 0.0,
+      "plate_moment_relative": 8.730066605426554e-08,
+      "hidden_plate_force_relative": 0.0,
+      "hidden_plate_moment_relative": 7.914721956122865e-08,
+      "matched_flow_force_n": 0.0,
+      "matched_flow_moment_nm": 0.0,
+      "spin_force_n": 2.3750379836183265e-20,
+      "spin_torque_relative": 0.0002288682583352728,
+      "spin_power_w": -0.12247770700909688,
+      "reversal_jump_n": 2.4494766941872565e-07,
+      "pass": true
+    }
+  },
+  "cpu_replay": {
+    "count": 2,
+    "pass_count": 2,
+    "mean_relative": [
+      1.6660730225146574e-06,
+      2.0701208262762067e-06,
+      2.7238556256449882e-06,
+      1.118541566487185e-06
+    ],
+    "p95_relative": [
+      2.6017627912847967e-06,
+      3.1447027522432462e-06,
+      4.1167655520202455e-06,
+      1.217649589189562e-06
+    ],
+    "max_relative": [
+      2.7057283211481456e-06,
+      3.264100744017362e-06,
+      4.271533321617496e-06,
+      1.2286615917120482e-06
+    ],
+    "max_absolute": [
+      6.0236940139156294e-05,
+      5.567803184719609e-05,
+      3.311407984794859e-05,
+      1.2923494525450348e-07
+    ],
+    "calm_count": 1,
+    "calm_pass_count": 1,
+    "calm_max_power_w": -0.07382034066528165
+  },
+  "cpu_replay_ids": [
+    0,
+    1
+  ],
+  "gpu_executed": true,
+  "development_margin": 0.04,
+  "acceptance_threshold": 0.05,
+  "adaptive_json_sha256": "d7adaf0b526858300a35cac34555ce8f2fb87ba590da38457f4e4c70b1d1d5ba",
+  "adaptive_npz_sha256": "684963d91afded51e05d98a4f6d24eafed54a0e5ccef986e09b477b42770e625",
+  "samples_total": 139264,
+  "selected_budgets": {
+    "pelvis": 4096,
+    "left_hip_pitch_link": 1024,
+    "left_hip_roll_link": 1024,
+    "left_hip_yaw_link": 4096,
+    "left_knee_link": 16384,
+    "left_ankle_pitch_link": 1024,
+    "left_ankle_roll_link": 4096,
+    "right_hip_pitch_link": 1024,
+    "right_hip_roll_link": 1024,
+    "right_hip_yaw_link": 4096,
+    "right_knee_link": 8192,
+    "right_ankle_pitch_link": 1024,
+    "right_ankle_roll_link": 4096,
+    "waist_yaw_link": 1024,
+    "waist_roll_link": 1024,
+    "torso_link": 65536,
+    "left_shoulder_pitch_link": 1024,
+    "left_shoulder_roll_link": 4096,
+    "left_shoulder_yaw_link": 1024,
+    "left_elbow_link": 1024,
+    "left_wrist_roll_link": 1024,
+    "left_wrist_pitch_link": 1024,
+    "left_wrist_yaw_link": 1024,
+    "right_shoulder_pitch_link": 1024,
+    "right_shoulder_roll_link": 1024,
+    "right_shoulder_yaw_link": 1024,
+    "right_elbow_link": 1024,
+    "right_wrist_roll_link": 1024,
+    "right_wrist_pitch_link": 1024,
+    "right_wrist_yaw_link": 4096
+  },
+  "triangles": 394788,
+  "hull_vertices": 31995,
+  "cpu_frame_checks": [
+    {
+      "id": 128,
+      "basis_error": 4.865132918752124e-08,
+      "lower_error_m": 5.169905659130336e-08,
+      "cpu_grid": [
+        211,
+        463
+      ],
+      "fp32_grid": [
+        211,
+        463
+      ]
+    },
+    {
+      "id": 164,
+      "basis_error": 8.648058757998456e-08,
+      "lower_error_m": 8.864175227163429e-08,
+      "cpu_grid": [
+        169,
+        516
+      ],
+      "fp32_grid": [
+        169,
+        516
+      ]
+    },
+    {
+      "id": 520,
+      "basis_error": 5.2929415073066366e-08,
+      "lower_error_m": 4.204576187216702e-08,
+      "cpu_grid": [
+        222,
+        480
+      ],
+      "fp32_grid": [
+        222,
+        480
+      ]
+    },
+    {
+      "id": 557,
+      "basis_error": 9.005424406183238e-09,
+      "lower_error_m": 4.594813562963651e-08,
+      "cpu_grid": [
+        195,
+        481
+      ],
+      "fp32_grid": [
+        195,
+        481
+      ]
+    },
+    {
+      "id": 913,
+      "basis_error": 6.155949683339657e-08,
+      "lower_error_m": 6.483286463243587e-09,
+      "cpu_grid": [
+        220,
+        468
+      ],
+      "fp32_grid": [
+        220,
+        468
+      ]
+    },
+    {
+      "id": 950,
+      "basis_error": 3.045981689098198e-08,
+      "lower_error_m": 1.0748610390631796e-08,
+      "cpu_grid": [
+        224,
+        477
+      ],
+      "fp32_grid": [
+        224,
+        477
+      ]
+    },
+    {
+      "id": 1306,
+      "basis_error": 3.6208019360550736e-08,
+      "lower_error_m": 6.68854737151392e-08,
+      "cpu_grid": [
+        230,
+        507
+      ],
+      "fp32_grid": [
+        230,
+        507
+      ]
+    },
+    {
+      "id": 1343,
+      "basis_error": 7.794121092974393e-08,
+      "lower_error_m": 1.534849436435337e-08,
+      "cpu_grid": [
+        196,
+        514
+      ],
+      "fp32_grid": [
+        196,
+        514
+      ]
+    }
+  ],
+  "training_approved": false,
+  "warp_version": "1.16.0",
+  "validation": {
+    "count": 256,
+    "pass_count": 256,
+    "mean_relative": [
+      0.002663355281431066,
+      0.002499206987003988,
+      0.010015447564750368,
+      0.02027817205886142
+    ],
+    "p95_relative": [
+      0.005030602437881051,
+      0.004355650458179449,
+      0.013336785640833123,
+      0.029292663691521927
+    ],
+    "max_relative": [
+      0.006691711660023324,
+      0.007431124528270068,
+      0.017305726322237147,
+      0.03413302565864053
+    ],
+    "max_absolute": [
+      0.3651349284933358,
+      0.278843761757206,
+      0.29881104569376515,
+      0.01490497569782967
+    ],
+    "calm_count": 32,
+    "calm_pass_count": 32,
+    "calm_max_power_w": -0.01896978096514932
+  },
+  "equivalence": {
+    "count": 256,
+    "pass_count": 256,
+    "mean_relative": [
+      2.81587919769416e-07,
+      3.3916751343037216e-07,
+      9.308604896016797e-07,
+      1.7592901217846364e-06
+    ],
+    "p95_relative": [
+      4.1979348164009624e-07,
+      5.497724334504008e-07,
+      1.4315857878209045e-06,
+      2.3567683944008642e-06
+    ],
+    "max_relative": [
+      8.206599799695748e-06,
+      1.286491800080485e-05,
+      2.8037359746294843e-05,
+      0.00013110473891579148
+    ],
+    "max_absolute": [
+      0.000261228523272155,
+      0.0002534432620796499,
+      0.00025408735852868906,
+      5.1480849610787155e-06
+    ],
+    "calm_count": 32,
+    "calm_pass_count": 32,
+    "calm_max_power_w": -0.01896978096514932
+  },
+  "implementation_gate": 0.01,
+  "reference_gate": 0.05,
+  "map_checks": [
+    {
+      "id": 128,
+      "mask_mismatch": 0,
+      "union_pixels": 51568,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 0.0006547451696481618
+    },
+    {
+      "id": 164,
+      "mask_mismatch": 0,
+      "union_pixels": 51965,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 3.852444150506673e-06
+    },
+    {
+      "id": 520,
+      "mask_mismatch": 0,
+      "union_pixels": 51506,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 3.100013875011187e-06
+    },
+    {
+      "id": 557,
+      "mask_mismatch": 0,
+      "union_pixels": 52431,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 5.5318403940976535e-06
+    },
+    {
+      "id": 913,
+      "mask_mismatch": 0,
+      "union_pixels": 50711,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 2.7519834577861835e-06
+    },
+    {
+      "id": 950,
+      "mask_mismatch": 0,
+      "union_pixels": 56348,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 6.720510707096394e-06
+    },
+    {
+      "id": 1306,
+      "mask_mismatch": 0,
+      "union_pixels": 60279,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 3.3779107445304013e-06
+    },
+    {
+      "id": 1343,
+      "mask_mismatch": 0,
+      "union_pixels": 59581,
+      "mask_fraction": 0.0,
+      "max_common_depth_error_m": 3.3367589777066886e-06
+    }
+  ],
+  "benchmark": [
+    {
+      "batch": 1,
+      "frame_allocate_s": 0.0007240519989863969,
+      "raster_s": 0.0011285500004305504,
+      "pressure_s": 0.0007109330035746098,
+      "total_s": 0.0025618280051276088,
+      "torch_peak_allocated_bytes": 34350592
+    },
+    {
+      "batch": 4,
+      "frame_allocate_s": 0.0007733390011708252,
+      "raster_s": 0.0017211279991897754,
+      "pressure_s": 0.0018394010039628483,
+      "total_s": 0.0043217419952270575,
+      "torch_peak_allocated_bytes": 53313536
+    },
+    {
+      "batch": 8,
+      "frame_allocate_s": 0.000875951001944486,
+      "raster_s": 0.0019830159944831394,
+      "pressure_s": 0.003499058002489619,
+      "total_s": 0.00635292300285073,
+      "torch_peak_allocated_bytes": 108599808
+    },
+    {
+      "batch": 16,
+      "frame_allocate_s": 0.0010809970044647343,
+      "raster_s": 0.0027208999963477254,
+      "pressure_s": 0.0067159000027459115,
+      "total_s": 0.01051364500017371,
+      "torch_peak_allocated_bytes": 216673792
+    }
+  ],
+  "validation_stage_s": [
+    0.029873756975575816,
+    0.08657360201323172,
+    0.11472347402013838,
+    0.23117083300894592
+  ],
+  "npz_sha256": "e5e4fb02170f86cacee9f1217c175d96073dbef3d3c854f1c40505146f4ae9ec",
+  "development_pass": true,
+  "elapsed_s": 18.253604315999837
+}
