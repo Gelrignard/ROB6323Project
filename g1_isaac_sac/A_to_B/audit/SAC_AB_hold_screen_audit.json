@@ -1,0 +1,15 @@
+{
+  "parent_sha256": "11cbf6382d38558753b257c9b09e7ae83e5485540eec67e956b61bab1fc5963c",
+  "diagnostic_sha256": "f5c6696c31e5f4a11dcddeb48ef11d1e899e528949f61ef3dca141f397af36c2",
+  "ast_unchanged": [
+    "Navigator",
+    "RandomWind",
+    "obs_frame",
+    "create_aero"
+  ],
+  "synthetic_hold_tests_passed": 7,
+  "python_compile": "PASS",
+  "bash_syntax": "PASS",
+  "closed_loop": "NOT RUN",
+  "hold_criterion": "5 s post-entry observation; final 2 s continuously within 0.35 m and planar velocity <=0.15 m/s; no fall/contact/runtime failure"
+}

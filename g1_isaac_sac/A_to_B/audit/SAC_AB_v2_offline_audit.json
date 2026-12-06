@@ -1,0 +1,37 @@
+{
+  "calm": {
+    "logged_baseline_max_abs_error": 2.864685055836702e-08,
+    "new_baseline_bitwise_equal": true,
+    "baseline": {
+      "yaw_saturation_s": 0.0,
+      "first_changed_command_row": null
+    },
+    "heading": {
+      "yaw_saturation_s": 0.0,
+      "first_changed_command_row": 703
+    },
+    "heading_brake": {
+      "yaw_saturation_s": 0.0,
+      "first_changed_command_row": 669
+    }
+  },
+  "random_wind": {
+    "logged_baseline_max_abs_error": 2.9722595162873233e-08,
+    "new_baseline_bitwise_equal": true,
+    "baseline": {
+      "yaw_saturation_s": 3.52,
+      "first_changed_command_row": null
+    },
+    "heading": {
+      "yaw_saturation_s": 0.3,
+      "first_changed_command_row": 707
+    },
+    "heading_brake": {
+      "yaw_saturation_s": 0.3,
+      "first_changed_command_row": 668
+    }
+  },
+  "synthetic_endpoint_cases": 15,
+  "wind_trace_bitwise_equal": true,
+  "scope": "Offline command replay on original states; not a closed-loop simulation."
+}
