@@ -1,0 +1,25 @@
+"""Shared direct-SAC task settings and episode-level locomotion checks."""
+import torch
+
+FORMAT = 'g1_wind_pure_sac_14_v1'
+
+def fixed_forward_command(cfg, speed):
+    cmd = cfg.commands.base_velocity
+    cmd.ranges.lin_vel_x = (speed, speed)
+    cmd.ranges.lin_vel_y = (0., 0.)
+    cmd.ranges.ang_vel_z = (0., 0.)
+    cmd.resampling_time_range = (3600., 3600.)
+    for name in ('rel_standing_envs', 'rel_heading_envs'):
+        if hasattr(cmd, name): setattr(cmd, name, 0.)
+    if hasattr(cmd, 'heading_command'): cmd.heading_command = False
+
+def locomotion_success(falls, timeouts, steps, forward_sum, error_sq_sum, height_sum,
+                       command, min_speed_fraction=.8, max_rmse=.25, min_height=.65):
+    n = steps.clamp_min(1)
+    return (~falls & timeouts & (forward_sum / n >= command * min_speed_fraction)
+            & ((error_sq_sum / n).sqrt() <= max_rmse)
+            & (height_sum / n >= min_height))
+
+def shaped_reward(reward, height, dt, height_weight, target_height):
+    # Penalize low pelvis only; scale as a per-second penalty like Isaac Lab rewards.
+    return reward - dt * height_weight * ((target_height - height).clamp_min(0.) / .2).square()

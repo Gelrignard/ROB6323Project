@@ -1,0 +1,135 @@
+"""Shared direct-SAC task settings and episode-level locomotion checks."""
+import torch
+
+FORMAT = 'g1_wind_pure_sac_14_v1'
+
+def fixed_forward_command(cfg, speed):
+    cmd = cfg.commands.base_velocity
+    cmd.ranges.lin_vel_x = (speed, speed)
+    cmd.ranges.lin_vel_y = (0., 0.)
+    cmd.ranges.ang_vel_z = (0., 0.)
+    cmd.resampling_time_range = (3600., 3600.)
+    for name in ('rel_standing_envs', 'rel_heading_envs'):
+        if hasattr(cmd, name): setattr(cmd, name, 0.)
+    if hasattr(cmd, 'heading_command'): cmd.heading_command = False
+
+def locomotion_success(falls, timeouts, steps, forward_sum, error_sq_sum, height_sum,
+                       command, min_speed_fraction=.8, max_rmse=.25, min_height=.65):
+    n = steps.clamp_min(1)
+    return (~falls & timeouts & (forward_sum / n >= command * min_speed_fraction)
+            & ((error_sq_sum / n).sqrt() <= max_rmse)
+            & (height_sum / n >= min_height))
+
+def shaped_reward(reward, height, dt, height_weight, target_height):
+    # Penalize low pelvis only; scale as a per-second penalty like Isaac Lab rewards.
+    return reward - dt * height_weight * ((target_height - height).clamp_min(0.) / .2).square()
+
+# G1_DIRECTION_V1
+# Native heading command uses world +X; the three command channels stay unchanged.
+def enable_straight_heading(cfg):
+    cmd = cfg.commands.base_velocity
+    for attr in ('heading_command', 'rel_heading_envs', 'heading_control_stiffness'):
+        if not hasattr(cmd, attr):
+            raise RuntimeError(f'Native velocity command missing {attr}')
+    if not hasattr(cmd.ranges, 'heading'):
+        raise RuntimeError('Native velocity command has no heading range')
+    cmd.heading_command = True
+    cmd.rel_heading_envs = 1.0
+    cmd.heading_control_stiffness = 1.0
+    cmd.ranges.heading = (0.0, 0.0)
+    # Do not clamp the corrective yaw command to zero.
+    cmd.ranges.ang_vel_z = (-0.8, 0.8)
+    # Align initial yaw with the world +X target; leave all other reset noise unchanged.
+    event = getattr(cfg.events, 'reset_base', None)
+    if event is None or 'pose_range' not in event.params:
+        raise RuntimeError('Cannot locate reset_base pose_range; inspect installed reset event')
+    event.params['pose_range'] = dict(event.params['pose_range'], yaw=(0.0, 0.0))
+
+
+def _as_tensor(x):
+    return x.torch if hasattr(x, 'torch') else x
+
+
+def root_yaw_rad(robot):
+    # Isaac Lab 3.0 stores quaternions in XYZW order.
+    data = robot.data
+    q = getattr(data, 'root_link_quat_w', None)
+    if q is None:
+        q = getattr(data, 'root_quat_w', None)
+    if q is None:
+        raise RuntimeError('Cannot locate world-frame root quaternion')
+    q = _as_tensor(q)
+    x, y, z, w = q.unbind(dim=-1)
+    return torch.atan2(2.0 * (w*z + x*y), 1.0 - 2.0 * (y*y + z*z))
+
+
+def _wrap_angle(a):
+    return torch.atan2(torch.sin(a), torch.cos(a))
+
+
+class DirectionTracker:
+    """Track the first/pre-reset pose of each rollout in a fixed path frame.
+
+    Legacy policy: reference is the initial yaw (no command changes).
+    Heading-controlled policy: reference is world +X (target yaw = 0).
+    """
+    def __init__(self, env, straight_heading):
+        self.env = env
+        self.straight_heading = bool(straight_heading)
+        self.origin, yaw = self._snapshot()
+        self.reference = torch.zeros_like(yaw) if self.straight_heading else yaw.clone()
+        self.previous = self.origin.clone()
+        self.progress = torch.zeros_like(yaw)
+        self.lateral = torch.zeros_like(yaw)
+        self.abs_heading_sum = torch.zeros_like(yaw)
+        self.world_error_sum = torch.zeros_like(yaw)
+        self.latest_yaw = yaw.clone()
+
+    def _snapshot(self):
+        robot = self.env.scene['robot']
+        xy = (_as_tensor(robot.data.root_pos_w) - _as_tensor(self.env.scene.env_origins))[:, :2]
+        return xy.detach().clone(), root_yaw_rad(robot).detach().clone()
+
+    def _project(self, xy):
+        c, s = self.reference.cos(), self.reference.sin()
+        return c*xy[:, 0] + s*xy[:, 1], -s*xy[:, 0] + c*xy[:, 1]
+
+    def update(self, telemetry, active, command):
+        xy = telemetry['root_pos_local_m'][:, :2]
+        yaw = telemetry['root_yaw_rad']
+        theta = _wrap_angle(yaw - self.reference)
+        f, l = self._project(xy - self.origin)
+        vf, vl = self._project((xy - self.previous) / self.env.step_dt)
+        error = (vf - command).square() + vl.square()
+        self.progress = torch.where(active, f, self.progress)
+        self.lateral = torch.where(active, l, self.lateral)
+        self.latest_yaw = torch.where(active, yaw, self.latest_yaw)
+        self.abs_heading_sum += torch.where(active, theta.abs(), 0.)
+        self.world_error_sum += torch.where(active, error, 0.)
+        self.previous = torch.where(active[:, None], xy, self.previous)
+        return theta, error
+
+    def directional_ok(self, steps, command, speed_fraction=.8, max_rmse=.25):
+        n = steps.clamp_min(1)
+        return ((self.progress >= command * speed_fraction * steps * self.env.step_dt)
+                & (self.lateral.abs() <= .5)
+                & (torch.rad2deg(self.abs_heading_sum / n) <= 10.)
+                & ((self.world_error_sum / n).sqrt() <= max_rmse))
+
+    def reset(self, done):
+        if not bool(done.any()):
+            return
+        xy, yaw = self._snapshot()  # env.step has returned the post-reset state
+        self.origin[done] = xy[done]
+        self.previous[done] = xy[done]
+        self.reference[done] = 0. if self.straight_heading else yaw[done]
+        self.latest_yaw[done] = yaw[done]
+        for x in (self.progress, self.lateral, self.abs_heading_sum, self.world_error_sum):
+            x[done] = 0.
+
+
+def directional_penalty(theta, world_error, dt):
+    # Initial experimental coefficients, scaled per second like existing rewards.
+    # Clip velocity error to limit reward spikes during falls.
+    return dt * ((1.0 - theta.cos()) + .5 * world_error.clamp(max=4.0))
+
